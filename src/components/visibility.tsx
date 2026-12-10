@@ -1,9 +1,11 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Minus } from "lucide-react";
 import { Badge, Card, CardHeader, cx } from "@/components/ui";
 import type { Dashboard } from "@/domain/analytics/dashboard";
-import { clearlyDifferent, type Rate } from "@/domain/analytics/stats";
+import { clearlyDifferent, wilson, type Rate } from "@/domain/analytics/stats";
+import { BRIEFS } from "@/components/briefs";
 
 const pc = (x: number) => Math.round(x * 100);
 const range = (r: Rate) => (r.n ? `${pc(r.low)}–${pc(r.high)}% · ${r.n} answers` : "no answers yet");
@@ -95,16 +97,41 @@ export interface DashboardData {
 
 /** The whole dashboard block for a project's latest check. */
 export function VisibilityDashboard({ data, clientName }: { data: DashboardData; clientName: string }) {
-  const d = data.dashboard;
-  if (!d || !data.check) return <Card className="p-6 text-sm text-slate-600">No check yet. Run the first check to see the dashboard.</Card>;
+  if (!data.dashboard || !data.check) return <Card className="p-6 text-sm text-slate-600">No check yet. Run the first check to see the dashboard.</Card>;
+  return <DashboardBody data={data} d={data.dashboard} check={data.check} clientName={clientName} />;
+}
+
+type Sort = "order" | "low" | "high";
+
+function DashboardBody({ data, d, check, clientName }: { data: DashboardData; d: Dashboard; check: NonNullable<DashboardData["check"]>; clientName: string }) {
+  const [platform, setPlatform] = useState<string | null>(null);
+  const [intent, setIntent] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort>("order");
+  const [q, setQ] = useState("");
   const change = data.previous && d.answers ? d.score - data.previous.score : null;
   const real = !!data.previous && clearlyDifferent(d.visibility, data.previous.visibility);
+
+  // Prompt rows re-scored for the chosen platform, then filtered and sorted.
+  const rows = useMemo(() => {
+    const out = d.prompts
+      .map((p) => {
+        if (!platform) return { ...p, shown: p.visibility, named: p.platforms };
+        const x = p.perPlatform.find((y) => y.platform === platform);
+        return { ...p, shown: wilson(x?.named ?? 0, x?.answers ?? 0), named: x && x.named ? [x.platform] : [], clientCited: !!x?.cited };
+      })
+      .filter((p) => (!intent || p.intent === intent) && (!q.trim() || p.text.toLowerCase().includes(q.trim().toLowerCase())));
+    if (sort !== "order") out.sort((a, b) => (sort === "low" ? a.shown.value - b.shown.value : b.shown.value - a.shown.value));
+    return out;
+  }, [d.prompts, platform, intent, q, sort]);
+  const filtered = !!(platform || intent || q.trim());
+
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader
           title="AI visibility"
-          subtitle={`Check #${data.check.checkNo ?? "?"} · ${new Date(data.check.at).toLocaleDateString()}${data.check.status === "collecting" ? " · still collecting" : ""}. Score = share of answers that name ${clientName}.`}
+          info={BRIEFS.score}
+          subtitle={`Check #${check.checkNo ?? "?"} · ${new Date(check.at).toLocaleDateString()}${check.status === "collecting" ? " · still collecting" : ""}. Score = share of answers that name ${clientName}.`}
         />
         <div className="grid gap-4 p-5 md:grid-cols-[200px_1fr]">
           <div className="flex flex-col items-center justify-center">
@@ -123,33 +150,47 @@ export function VisibilityDashboard({ data, clientName }: { data: DashboardData;
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Distribution by AI platform" subtitle="Share of each platform's answers naming the client. Grey band = 95% range." />
-          <ul className="space-y-3 p-5">
+          <CardHeader title="Distribution by AI platform" info={BRIEFS.platforms} subtitle="Click a platform to filter the prompts below." />
+          <ul className="space-y-1 p-3">
             {d.byPlatform.map((p) => (
               <li key={p.platform}>
-                <div className="mb-1 flex items-baseline justify-between text-sm">
-                  <span className="font-medium">{p.platform}</span>
-                  <span className="tabular text-slate-600">
-                    {pc(p.visibility.value)}% <span className="text-xs text-slate-400">· {p.mentions}/{p.answers} · {p.citations} cites</span>
-                  </span>
-                </div>
-                <RateBar rate={p.visibility} />
+                <button
+                  type="button"
+                  aria-pressed={platform === p.platform}
+                  onClick={() => setPlatform(platform === p.platform ? null : p.platform)}
+                  className={cx("w-full rounded-lg px-2 py-2 text-left transition", platform === p.platform ? "bg-indigo-50 ring-1 ring-indigo-200" : "hover:bg-slate-50")}
+                >
+                  <div className="mb-1 flex items-baseline justify-between text-sm">
+                    <span className="font-medium">{p.platform}</span>
+                    <span className="tabular text-slate-600">
+                      {pc(p.visibility.value)}% <span className="text-xs text-slate-400">· {p.mentions}/{p.answers} · {p.citations} cites</span>
+                    </span>
+                  </div>
+                  <RateBar rate={p.visibility} />
+                </button>
               </li>
             ))}
           </ul>
         </Card>
         <Card>
-          <CardHeader title="Visibility by intent" subtitle="Where in the buying journey the client shows up." />
-          <ul className="space-y-3 p-5">
+          <CardHeader title="Visibility by intent" info={BRIEFS.intents} subtitle="Click an intent to filter the prompts below." />
+          <ul className="space-y-1 p-3">
             {d.byIntent.map((x) => (
               <li key={x.intent}>
-                <div className="mb-1 flex items-baseline justify-between text-sm">
-                  <span className="font-medium">{x.intent}</span>
-                  <span className="tabular text-slate-600">
-                    {pc(x.visibility.value)}% <span className="text-xs text-slate-400">· {x.answers} answers</span>
-                  </span>
-                </div>
-                <RateBar rate={x.visibility} tone={INTENT_TONE[x.intent]} />
+                <button
+                  type="button"
+                  aria-pressed={intent === x.intent}
+                  onClick={() => setIntent(intent === x.intent ? null : x.intent)}
+                  className={cx("w-full rounded-lg px-2 py-2 text-left transition", intent === x.intent ? "bg-indigo-50 ring-1 ring-indigo-200" : "hover:bg-slate-50")}
+                >
+                  <div className="mb-1 flex items-baseline justify-between text-sm">
+                    <span className="font-medium">{x.intent}</span>
+                    <span className="tabular text-slate-600">
+                      {pc(x.visibility.value)}% <span className="text-xs text-slate-400">· {x.answers} answers</span>
+                    </span>
+                  </div>
+                  <RateBar rate={x.visibility} tone={INTENT_TONE[x.intent]} />
+                </button>
               </li>
             ))}
           </ul>
@@ -158,12 +199,12 @@ export function VisibilityDashboard({ data, clientName }: { data: DashboardData;
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Brands compared" subtitle="Visibility and share of voice in the same answers." />
+          <CardHeader title="Brands compared" info={BRIEFS.brands} subtitle="Visibility and share of voice in the same answers." />
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500">
               <tr>
                 <th className="px-5 py-2 font-medium">Brand</th>
-                <th className="px-2 py-2 text-right font-medium">Visibility</th>
+                <th className="px-2 py-2 font-medium">Visibility</th>
                 <th className="px-2 py-2 text-right font-medium">Share of voice</th>
                 <th className="px-5 py-2 text-right font-medium">Mentions</th>
               </tr>
@@ -174,7 +215,10 @@ export function VisibilityDashboard({ data, clientName }: { data: DashboardData;
                   <td className="px-5 py-2 font-medium">
                     {b.name} {b.isClient && <Badge tone="indigo">client</Badge>}
                   </td>
-                  <td className="tabular px-2 py-2 text-right" title={range(b.visibility)}>{pc(b.visibility.value)}%</td>
+                  <td className="w-40 px-2 py-2" title={range(b.visibility)}>
+                    <div className="tabular mb-1 text-xs">{pc(b.visibility.value)}%</div>
+                    <RateBar rate={b.visibility} tone={b.isClient ? "bg-indigo-600" : "bg-slate-500"} />
+                  </td>
                   <td className="tabular px-2 py-2 text-right">{pc(b.shareOfVoice)}%</td>
                   <td className="tabular px-5 py-2 text-right">{b.mentions}</td>
                 </tr>
@@ -183,7 +227,7 @@ export function VisibilityDashboard({ data, clientName }: { data: DashboardData;
           </table>
         </Card>
         <Card>
-          <CardHeader title="Your cited pages" subtitle="Pages of the client's site the answers use as sources." />
+          <CardHeader title="Your cited pages" info={BRIEFS.citedPages} subtitle="Pages of the client's site the answers use as sources." />
           {d.citedPages.length ? (
             <ul className="divide-y divide-slate-100">
               {d.citedPages.slice(0, 10).map((p) => (
@@ -202,7 +246,26 @@ export function VisibilityDashboard({ data, clientName }: { data: DashboardData;
       </div>
 
       <Card>
-        <CardHeader title="Prompts" subtitle="Each prompt's share of answers naming the client, which platforms named it, and who was named most." />
+        <CardHeader
+          title="Prompts"
+          info={BRIEFS.prompts}
+          subtitle={`${rows.length} of ${d.prompts.length} prompts${platform ? ` · ${platform}` : ""}${intent ? ` · ${intent}` : ""}`}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <input aria-label="Search prompts" className="h-8 w-40 rounded-lg border border-slate-300 px-2 text-xs" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <select aria-label="Sort prompts" className="h-8 rounded-lg border border-slate-300 px-2 text-xs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                <option value="order">Template order</option>
+                <option value="low">Lowest score first</option>
+                <option value="high">Highest score first</option>
+              </select>
+              {filtered && (
+                <button type="button" className="text-xs font-medium text-indigo-600 hover:underline" onClick={() => (setPlatform(null), setIntent(null), setQ(""))}>
+                  Clear filters
+                </button>
+              )}
+            </div>
+          }
+        />
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500">
@@ -216,30 +279,33 @@ export function VisibilityDashboard({ data, clientName }: { data: DashboardData;
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {d.prompts.map((p) => (
-                <tr key={p.id} className="align-top">
+              {rows.map((p) => (
+                <tr key={p.id} className="align-top hover:bg-slate-50/60">
                   <td className="px-5 py-2.5">
                     <div className="text-slate-800">{p.text}</div>
-                    <div className="mt-0.5 text-xs text-slate-400">
-                      {[p.patternId, p.bucket, p.stage].filter(Boolean).join(" · ")}
-                    </div>
+                    <div className="mt-0.5 text-xs text-slate-400">{[p.patternId, p.bucket, p.stage].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td className="px-2 py-2.5">
-                    <span className="inline-flex items-center gap-1.5 text-xs">
+                    <button type="button" onClick={() => setIntent(intent === p.intent ? null : p.intent)} className="inline-flex items-center gap-1.5 text-xs hover:underline">
                       <span className={cx("h-2 w-2 rounded-full", INTENT_TONE[p.intent])} /> {p.intent}
-                    </span>
+                    </button>
                   </td>
-                  <td className="px-2 py-2.5">
-                    <div className="tabular mb-1 text-xs text-slate-600">
-                      {p.answers ? `${pc(p.visibility.value)}% · ${p.answers}` : "—"}
-                    </div>
-                    {p.answers > 0 && <RateBar rate={p.visibility} tone={INTENT_TONE[p.intent]} />}
+                  <td className="px-2 py-2.5" title={range(p.shown)}>
+                    <div className="tabular mb-1 text-xs text-slate-600">{p.shown.n ? `${pc(p.shown.value)}% · ${p.shown.n}` : "—"}</div>
+                    {p.shown.n > 0 && <RateBar rate={p.shown} tone={INTENT_TONE[p.intent]} />}
                   </td>
-                  <td className="px-2 py-2.5 text-xs text-slate-600">{p.platforms.join(", ") || "—"}</td>
+                  <td className="px-2 py-2.5 text-xs text-slate-600">{p.named.join(", ") || "—"}</td>
                   <td className="px-2 py-2.5 text-xs text-slate-600">{p.topBrands.join(", ") || "—"}</td>
                   <td className="px-5 py-2.5">{p.clientCited ? <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label="Client site cited" /> : <span className="text-xs text-slate-400">—</span>}</td>
                 </tr>
               ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-6 text-center text-sm text-slate-500">
+                    No prompts match these filters.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

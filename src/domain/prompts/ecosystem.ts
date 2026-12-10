@@ -488,3 +488,22 @@ export function ecoInput(setup: ResearchSetup): EcoInput {
   };
 }
 
+
+/**
+ * Fresh wording for a new check, without losing accuracy: the 25 pattern slots (intent, tags,
+ * structure) stay fixed so checks compare like with like, while the palette values change.
+ * Tries several seeds, keeps only sets that pass every QA rule, and returns the one least
+ * similar to the previous check's prompts (mean best-match Jaccard).
+ */
+export function freshEcosystem(input: EcoInput, palette: Palette, seed: number, previous: string[] = [], tries = 12) {
+  let best: { rows: EcoPrompt[]; seed: number; overlap: number; ready: boolean } | null = null;
+  for (let i = 0; i < tries; i++) {
+    const s = seed + i * 7919;
+    const rows = generateEcosystem(input, palette, s);
+    const ready = ecoStatus(rows, palette).ready;
+    const overlap = previous.length ? rows.reduce((sum, r) => sum + Math.max(...previous.map((p) => jaccard(p, r.text))), 0) / rows.length : 0;
+    const better = !best || (ready && !best.ready) || (ready === best.ready && overlap < best.overlap);
+    if (better) best = { rows, seed: s, overlap, ready };
+  }
+  return { ...best!, rows: best!.rows.map((r) => ({ ...r, slotId: r.patternId })) };
+}

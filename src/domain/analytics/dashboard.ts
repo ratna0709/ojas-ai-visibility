@@ -32,6 +32,8 @@ export interface PromptRow {
   clientCited: boolean;
   /** Tracked brands named most in this prompt's answers. */
   topBrands: string[];
+  /** Per platform: answers and how many named the client (for filtering). */
+  perPlatform: { platform: Platform; answers: number; named: number; cited: boolean }[];
 }
 
 export interface Dashboard {
@@ -103,6 +105,10 @@ export function dashboard(rs: Response[], prompts: Prompt[], brands: Brand[]): D
         platforms: [...new Set(sub.filter(named).map((r) => r.platform))],
         clientCited: sub.some((r) => clientCites(r).length > 0),
         topBrands: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([b]) => b),
+        perPlatform: [...new Set(sub.map((r) => r.platform))].map((platform) => {
+          const ps = sub.filter((r) => r.platform === platform);
+          return { platform, answers: ps.length, named: ps.filter(named).length, cited: ps.some((r) => clientCites(r).length > 0) };
+        }),
       };
     });
 

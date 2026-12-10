@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Check } from "lucide-react";
 import type { Run } from "@/domain/types";
 import { cx } from "./ui";
+import { STEP_BRIEFS } from "./briefs";
 
 const STEPS = [
   { slug: "prompts", label: "Prompts" },
@@ -27,7 +28,9 @@ export function RunNav({ run }: { run: Run }) {
     if (slug === "run") return run.status !== "draft";
     return run.status === "complete";
   };
+  const current = STEPS.find((s) => path.endsWith("/" + s.slug));
   return (
+    <div className="space-y-2">
     <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
       {STEPS.map((s, i) => {
         const href = `/research/${run.id}/${s.slug}`;
@@ -57,5 +60,7 @@ export function RunNav({ run }: { run: Run }) {
         );
       })}
     </nav>
+    {current && STEP_BRIEFS[current.slug] && <p className="px-1 text-xs text-slate-500">{STEP_BRIEFS[current.slug]}</p>}
+    </div>
   );
 }

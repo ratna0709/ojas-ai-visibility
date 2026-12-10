@@ -91,7 +91,7 @@ export default function NewProject() {
     <form onSubmit={submit} className="space-y-6">
       <PageHeader
         title="New project"
-        description="One keyword gives 25 non-branded prompts, 5 per intent, from the fixed template. Every check asks the same 25, so changes over time are real."
+        description="One keyword gives 25 non-branded prompts, 5 per intent, from the fixed template. Each check rewords them with new palette values; the 25 slots stay fixed, so trends compare like with like."
         actions={
           <Button type="button" variant="secondary" onClick={fillDemo}>
             <Sparkles className="h-4 w-4" /> Fill demo values
@@ -157,7 +157,7 @@ export default function NewProject() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Schedule" subtitle="Each check asks the same prompts, so trends compare like with like." />
+            <CardHeader title="Schedule" subtitle="Each check rewords the 25 prompts (same intents and slots), so results do not depend on one phrasing." />
             <div className="space-y-3 p-5">
               <select aria-label="Schedule" className={inputCls} value={schedule} onChange={(e) => setSchedule(e.target.value as Schedule)}>
                 <option value="weekly">Weekly</option>

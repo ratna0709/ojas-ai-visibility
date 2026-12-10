@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { OwnPromptsEditor, type OwnPrompt } from "@/components/own-prompts-editor";
 import { VisibilityDashboard, type DashboardData } from "@/components/visibility";
+import { BRIEFS } from "@/components/briefs";
 import { Badge, Button, Card, CardHeader, inputCls, PageHeader, pct } from "@/components/ui";
 import { MAX_PROMPTS, slotsFor } from "@/domain/prompts/prompt-set";
 import { clearlyDifferent, type Rate } from "@/domain/analytics/stats";
@@ -130,6 +131,7 @@ export default function ProjectPage() {
       <Card>
         <CardHeader
           title="Visibility over time"
+          info={BRIEFS.trend}
           subtitle={view === "rolling" ? `Share of answers naming each brand, each point combining up to ${windowSize} checks. More answers per point, so steadier lines and narrower ranges.` : "Share of answers naming each brand, per completed check. Every check uses fresh wording for the same questions."}
           action={viewToggle}
         />

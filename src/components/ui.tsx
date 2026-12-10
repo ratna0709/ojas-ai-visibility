@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { Info } from "lucide-react";
+import { InfoTip, type Brief } from "./info-tip";
+export type { Brief };
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -28,11 +30,14 @@ export function Card({ className, ...p }: ComponentProps<"div">) {
   return <div className={cx("rounded-xl border border-slate-200 bg-white shadow-sm", className)} {...p} />;
 }
 
-export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
+export function CardHeader({ title, subtitle, action, info }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; info?: Brief }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
       <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+          {title}
+          {info && <InfoTip brief={info} />}
+        </h3>
         {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
       </div>
       {action}
@@ -102,3 +107,4 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 export const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 h-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100";
+

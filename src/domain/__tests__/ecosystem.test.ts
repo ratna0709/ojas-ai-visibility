@@ -58,3 +58,13 @@ test("generic palette works for any keyword", () => {
   assert.equal(rows.length, 25);
   assert.ok(rows.every((r) => r.qa.keywordPresent && r.qa.brandFree));
 });
+
+test("fresh wording each check: same 25 slots, different words, still READY", async () => {
+  const { freshEcosystem, ecoStatus: st } = await import("../prompts/ecosystem");
+  const first = freshEcosystem(INPUT, PAL, 100);
+  const second = freshEcosystem(INPUT, PAL, 200, first.rows.map((r) => r.text));
+  assert.deepEqual(second.rows.map((r) => r.slotId), first.rows.map((r) => r.slotId));
+  assert.ok(st(second.rows, PAL).ready);
+  const same = second.rows.filter((r, i) => r.text === first.rows[i].text).length;
+  assert.ok(same <= 5, `${same} prompts unchanged`);
+});

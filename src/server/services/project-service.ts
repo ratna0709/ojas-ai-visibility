@@ -285,6 +285,12 @@ export async function projectSummaries() {
       mentions: d?.mentions ?? 0,
       citations: d?.citations ?? 0,
       answers: d?.answers ?? 0,
+      citedPages: d?.citedPages.length ?? 0,
+      mentionsChange: d && prev ? d.mentions - prev.mentions : null,
+      citationsChange: d && prev ? d.citations - prev.citations : null,
+      citedPagesChange: d && prev ? d.citedPages.length - prev.citedPages.length : null,
+      topCompetitor: d?.brands.find((b) => !b.isClient && b.mentions > 0) ? { name: d.brands.find((b) => !b.isClient && b.mentions > 0)!.name, score: Math.round(d.brands.find((b) => !b.isClient && b.mentions > 0)!.visibility.value * 100) } : null,
+      lastCheckAt: current ? current.completedAt ?? current.createdAt : null,
       collecting: current?.status === "collecting",
       byPlatform: d?.byPlatform.map((x) => ({ platform: x.platform, score: Math.round(x.visibility.value * 100) })) ?? [],
     });

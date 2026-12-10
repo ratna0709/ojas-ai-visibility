@@ -18,7 +18,7 @@ export default function Home() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Research runs"
+        title="Single checks"
         description="See which sources AI platforms cite for each type of customer question, where your client is missing, and what to do first."
         actions={
           <LinkButton href="/research/new">

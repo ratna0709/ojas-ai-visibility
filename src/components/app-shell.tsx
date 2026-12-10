@@ -6,11 +6,11 @@ import { BookOpen, Target, FolderKanban, LayoutDashboard, LogOut, PlusCircle, Ra
 import { cx } from "./ui";
 
 const NAV = [
-  { href: "/projects", label: "Projects", icon: FolderKanban },
-  { href: "/", label: "One-off runs", icon: LayoutDashboard },
-  { href: "/research/new", label: "New research", icon: PlusCircle },
-  { href: "/accuracy", label: "Accuracy", icon: Target },
-  { href: "/dictionary", label: "Domain dictionary", icon: BookOpen },
+  { href: "/projects", label: "My projects", icon: FolderKanban },
+  { href: "/", label: "Single checks", icon: LayoutDashboard },
+  { href: "/research/new", label: "New single check", icon: PlusCircle },
+  { href: "/accuracy", label: "Accuracy review", icon: Target },
+  { href: "/dictionary", label: "Website types", icon: BookOpen },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

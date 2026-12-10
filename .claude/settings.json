@@ -4,7 +4,8 @@
       "mcp__claude-in-chrome__tabs_context_mcp",
       "ClaudeInChromeDomain(radar37.com)",
       "ClaudeInChromeDomain(app.aham37.com)",
-      "ClaudeInChromeDomain(localhost:3123)"
+      "ClaudeInChromeDomain(localhost:3123)",
+      "ClaudeInChromeDomain(localhost:3000)"
     ]
   }
 }

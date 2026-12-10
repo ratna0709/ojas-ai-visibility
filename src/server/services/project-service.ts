@@ -3,6 +3,8 @@
  * trends across checks.
  */
 import { brandMetrics } from "@/domain/analytics/brand-metrics";
+import { dashboard } from "@/domain/analytics/dashboard";
+import { clearlyDifferent } from "@/domain/analytics/stats";
 import { nextDue, type CustomPrompt, type Project, type Schedule } from "@/domain/projects/types";
 import { newSeed } from "@/domain/prompts/engine";
 import { checkCustom, customToPrompts, fillSlots, MAX_PROMPTS, numberPrompts, patternsOf, slotsFor, type Topic } from "@/domain/prompts/prompt-set";
@@ -239,4 +241,50 @@ export async function trends(projectId: string) {
     points: loaded.map((x) => point([x])),
     rolling: loaded.map((_, i) => point(loaded.slice(Math.max(0, i - ROLLING_CHECKS + 1), i + 1))),
   };
+}
+
+/** Latest check with answers, and the completed one before it (for the change). */
+async function latestChecks(projectId: string) {
+  const runs = (await store.listRuns({ projectId })).sort((a, b) => (b.checkNo ?? 0) - (a.checkNo ?? 0));
+  const done = runs.filter((r) => r.status === "complete");
+  const current = done[0] ?? runs[0];
+  return { current, previous: current ? done.find((r) => (r.checkNo ?? 0) < (current.checkNo ?? 0)) : undefined, total: runs.length };
+}
+
+/** Dashboard of the latest check, with the previous check's score for the change. */
+export async function projectDashboard(projectId: string) {
+  const p = await requireProject(projectId);
+  const { current, previous } = await latestChecks(projectId);
+  if (!current) return { project: p, check: null, dashboard: null, previous: null };
+  const now = dashboard(await store.listResponses(current.id), current.prompts, p.brands);
+  const before = previous ? dashboard(await store.listResponses(previous.id), previous.prompts, p.brands) : null;
+  return {
+    project: p,
+    check: { id: current.id, checkNo: current.checkNo, status: current.status, at: current.completedAt ?? current.createdAt },
+    dashboard: now,
+    previous: before && previous ? { checkNo: previous.checkNo, score: before.score, visibility: before.visibility, mentions: before.mentions, citations: before.citations } : null,
+  };
+}
+
+/** One card per project for the list: latest score, change, mentions and citations. */
+export async function projectSummaries() {
+  const out = [];
+  for (const p of await store.listProjects()) {
+    const { current, previous } = await latestChecks(p.id);
+    const d = current ? dashboard(await store.listResponses(current.id), current.prompts, p.brands) : null;
+    const prev = previous ? dashboard(await store.listResponses(previous.id), previous.prompts, p.brands) : null;
+    out.push({
+      project: p,
+      score: d && d.answers ? d.score : null,
+      visibility: d?.visibility ?? null,
+      change: d && prev && d.answers && prev.answers ? d.score - prev.score : null,
+      changeReal: !!(d && prev && d.answers && prev.answers && clearlyDifferent(d.visibility, prev.visibility)),
+      mentions: d?.mentions ?? 0,
+      citations: d?.citations ?? 0,
+      answers: d?.answers ?? 0,
+      collecting: current?.status === "collecting",
+      byPlatform: d?.byPlatform.map((x) => ({ platform: x.platform, score: Math.round(x.visibility.value * 100) })) ?? [],
+    });
+  }
+  return out;
 }

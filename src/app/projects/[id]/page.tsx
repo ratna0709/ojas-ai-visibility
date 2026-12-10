@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { OwnPromptsEditor, type OwnPrompt } from "@/components/own-prompts-editor";
+import { VisibilityDashboard, type DashboardData } from "@/components/visibility";
 import { Badge, Button, Card, CardHeader, inputCls, PageHeader, pct } from "@/components/ui";
 import { MAX_PROMPTS, slotsFor } from "@/domain/prompts/prompt-set";
 import { clearlyDifferent, type Rate } from "@/domain/analytics/stats";
@@ -36,12 +37,17 @@ export default function ProjectPage() {
   const [error, setError] = useState("");
   const [own, setOwn] = useState<OwnPrompt[] | null>(null); // null = not edited
   const [saving, setSaving] = useState(false);
+  const [dash, setDash] = useState<DashboardData | null>(null);
 
   const load = useCallback(async () => {
     const [p, c, t] = await Promise.all([
       fetch(`/api/projects/${id}`, { cache: "no-store" }).then((r) => r.json()),
       fetch(`/api/projects/${id}/checks`, { cache: "no-store" }).then((r) => r.json()),
       fetch(`/api/projects/${id}/trends`, { cache: "no-store" }).then((r) => r.json()),
+      fetch(`/api/projects/${id}/dashboard`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((x) => setDash(x))
+        .catch(() => setDash(null)),
     ]);
     setProject(p.error ? null : p);
     setChecks(Array.isArray(c) ? c : []);
@@ -87,7 +93,7 @@ export default function ProjectPage() {
   const client = project.brands.find((b) => b.role === "client")!;
   const points = view === "rolling" ? rolling : perCheck;
   const chart = points.map((p) => ({ name: `#${p.checkNo} ${day(p.at)}`, ...Object.fromEntries(p.brands.map((b) => [b.name, +(b.visibility.value * 100).toFixed(1)])) }));
-  const generatedCount = slotsFor(project.topics).length;
+  const generatedCount = project.keyword ? 25 : slotsFor(project.topics).length;
   const ownList = own ?? project.customPrompts ?? [];
   const last = points.at(-1);
   // Rolling scores share answers with their neighbours: compare with the window before, which shares none.
@@ -104,7 +110,7 @@ export default function ProjectPage() {
       <PageHeader
         eyebrow={<Link href="/projects">Projects</Link>}
         title={project.name}
-        description={`${client.name} · ${project.market} · ${project.topics.length} topics · ${project.platforms.length} platforms · ${project.paused ? "paused" : project.schedule === "off" ? "manual checks" : `${project.schedule} checks`}${project.nextCheckAt && !project.paused ? `, next ${new Date(project.nextCheckAt).toLocaleString()}` : ""}`}
+        description={`${client.name} · ${project.market} · ${project.keyword ? `keyword “${project.keyword}”` : `${project.topics.length} topics`} · ${project.platforms.length} platforms · ${project.paused ? "paused" : project.schedule === "off" ? "manual checks" : `${project.schedule} checks`}${project.nextCheckAt && !project.paused ? `, next ${new Date(project.nextCheckAt).toLocaleString()}` : ""}`}
         actions={
           <div className="flex gap-2">
             {project.schedule !== "off" && (
@@ -119,6 +125,7 @@ export default function ProjectPage() {
         }
       />
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {dash && <VisibilityDashboard data={dash} clientName={client.name} />}
 
       <Card>
         <CardHeader

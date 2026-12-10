@@ -13,6 +13,14 @@ export default function RunLayout({ children }: { children: React.ReactNode }) {
   const run = getRun(id);
   // A check started after the app loaded is not in the list yet: fetch it once.
   const [looked, setLooked] = useState(false);
+  // The demo notice shows only for demo checks, or when the whole app runs in demo mode.
+  const [demoMode, setDemoMode] = useState(false);
+  useEffect(() => {
+    fetch("/api/capabilities")
+      .then((r) => r.json())
+      .then((c) => setDemoMode(c.mode !== "live"))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     if (ready && !run && !looked) refreshRun(id).catch(() => {}).finally(() => setLooked(true));
   }, [ready, run, looked, id, refreshRun]);
@@ -44,7 +52,7 @@ export default function RunLayout({ children }: { children: React.ReactNode }) {
         }
       />
       <RunNav run={run} />
-      <DemoBanner />
+      {(run.isDemo || demoMode) && <DemoBanner />}
       {children}
     </div>
   );

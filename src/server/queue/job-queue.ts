@@ -33,6 +33,7 @@ interface Job {
   platform: Platform;
   rep: number;
   attempts: number;
+  rateWaits?: number;
   notBefore: number;
   /** Set while the job waits for a provider's free quota to reset. */
   quotaWait?: { key: string; until: number };
@@ -198,12 +199,15 @@ function start(job: Job, run: Run) {
         }
         return;
       }
-      job.attempts++;
+      // Asked too fast (429): wait a full minute for the per-minute limit to clear, up to 5 times.
+      const tooFast = err instanceof ProviderRejected && err.status === 429 && (job.rateWaits ?? 0) < 5;
+      if (tooFast) job.rateWaits = (job.rateWaits ?? 0) + 1;
+      else job.attempts++;
       // Bad key, unknown model or bad request: retrying cannot help.
       if (err instanceof ProviderRejected && err.permanent) job.attempts = MAX_ATTEMPTS;
       const stillExists = await store.getRun(job.runId);
       if (job.attempts < MAX_ATTEMPTS && stillExists) {
-        job.notBefore = Date.now() + 1000 * 2 ** job.attempts;
+        job.notBefore = Date.now() + (tooFast ? 65_000 : 1000 * 2 ** job.attempts);
         Q.perRun.set(job.runId, [...(Q.perRun.get(job.runId) ?? []), job]);
         if (!Q.order.includes(job.runId)) Q.order.push(job.runId);
       } else if (stillExists) {

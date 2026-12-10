@@ -86,7 +86,8 @@ const gemini: Collector = {
 /** OpenAI's open-weight model on Groq's free tier (OpenAI-compatible API). Model only: no web search, no sources. */
 const gptOss: Collector = {
   concurrency: 2,
-  perMinute: Number(process.env.GROQ_RPM ?? 20),
+  // Long answers hit Groq's free tokens-per-minute limit well before its request limit.
+  perMinute: Number(process.env.GROQ_RPM ?? 3),
   async collect(run, prompt, platform, rep) {
     await spend("groq");
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {

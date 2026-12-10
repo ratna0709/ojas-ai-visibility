@@ -52,7 +52,8 @@ export default function NewResearch() {
         setMarket(saved.market ?? "India-EN");
         if (saved.client) setClient(saved.client);
         if (Array.isArray(saved.comps) && saved.comps.length) setComps(saved.comps);
-        if (Array.isArray(saved.platforms) && saved.platforms.length) setPlatforms(saved.platforms);
+        const kept = Array.isArray(saved.platforms) ? saved.platforms.filter((p: Platform) => OFFERED_PLATFORMS.includes(p)) : [];
+        if (kept.length) setPlatforms(kept);
       }
     } catch {}
     setRestored(true);
@@ -99,8 +100,9 @@ export default function NewResearch() {
       brands,
     }, "eco");
     router.push(`/research/${run.id}/prompts`);
-    } catch {
-      setFailed("Could not build the prompts. Check your connection and try again.");
+    } catch (err) {
+      const why = err instanceof Error ? err.message.replace(/^POST \/api\/runs: /, "") : "";
+      setFailed(`Could not build the prompts${why ? ` (${why === "504" ? "the server took too long" : `error ${why}`})` : ""}. Try again.`);
       setBusy(false);
     }
   }

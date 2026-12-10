@@ -28,6 +28,7 @@ function parse(text: string) {
 async function viaGemini(prompt: string) {
   const model = process.env.GEMINI_PALETTE_MODEL ?? process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    signal: AbortSignal.timeout(45_000),
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
     body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } }),
@@ -39,6 +40,7 @@ async function viaGemini(prompt: string) {
 
 async function viaGroq(prompt: string) {
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    signal: AbortSignal.timeout(45_000),
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${process.env.GROQ_API_KEY}` },
     body: JSON.stringify({ model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b", messages: [{ role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.4 }),

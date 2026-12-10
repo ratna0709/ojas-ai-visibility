@@ -10,7 +10,12 @@ export async function handle<T>(fn: () => Promise<T>) {
     if (e instanceof NotFound) return NextResponse.json({ error: "not found" }, { status: 404 });
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error(e);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    // A short, cleaned reason so the page can say what broke (no connection strings or keys).
+    const why = String((e as Error)?.message ?? e)
+      .replace(/\b\w+:\/\/\S+/g, "[url]")
+      .replace(/\b(gsk|sk|AIza)[\w-]{8,}/g, "[key]")
+      .slice(0, 200);
+    return NextResponse.json({ error: `Server error: ${why}` }, { status: 500 });
   }
 }
 export type IdCtx = { params: Promise<{ id: string }> };

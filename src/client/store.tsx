@@ -25,7 +25,11 @@ const Ctx = createContext<Store | null>(null);
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "content-type": "application/json", ...init?.headers }, cache: "no-store" });
-  if (!res.ok) throw new Error(`${init?.method ?? "GET"} ${url}: ${res.status}`);
+  if (!res.ok) {
+    // Show the server's own reason (for example a missing field) when it gives one.
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ? String(body.error) : `${init?.method ?? "GET"} ${url}: ${res.status}`);
+  }
   return res.json();
 }
 

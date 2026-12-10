@@ -31,7 +31,7 @@ export function RunNav({ run }: { run: Run }) {
   const current = STEPS.find((s) => path.endsWith("/" + s.slug));
   return (
     <div className="space-y-2">
-    <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+    <nav className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
       {STEPS.map((s, i) => {
         const href = `/research/${run.id}/${s.slug}`;
         const active = path === href;

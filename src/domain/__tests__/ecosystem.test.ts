@@ -57,6 +57,8 @@ test("generic palette works for any keyword", () => {
   const rows = generateEcosystem(input, genericPalette(input), 5);
   assert.equal(rows.length, 25);
   assert.ok(rows.every((r) => r.qa.keywordPresent && r.qa.brandFree));
+  // A generic list is never approved as-is: the sheet asks for a keyword-specific palette.
+  assert.equal(ecoStatus(rows, genericPalette(input)).ready, false);
 });
 
 test("fresh wording each check: same 25 slots, different words, still READY", async () => {

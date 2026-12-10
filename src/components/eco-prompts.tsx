@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Lock, Shuffle, XCircle } from "lucide-react";
 import { useStore } from "@/client/store";
 import { Badge, Button, Card, CardHeader, cx, inputCls } from "@/components/ui";
-import { PALETTE_COLUMNS, checkRows, ecoInput, ecoStatus, qaPass, type EcoPrompt, type EcoQa, type Palette, type PaletteKey } from "@/domain/prompts/ecosystem";
+import { PALETTE_COLUMNS, PATTERN_GUIDE, checkRows, ecoInput, ecoStatus, qaPass, type EcoPrompt, type EcoQa, type Palette, type PaletteKey } from "@/domain/prompts/ecosystem";
 import { INTENTS, type Run } from "@/domain/types";
 
 const QA_COLS: { key: keyof EcoQa; label: string }[] = [
@@ -82,14 +82,21 @@ export function EcoPrompts({ run }: { run: Run }) {
                       const badWords = p.qa && (p.qa.words < 6 || p.qa.words > 22);
                       return (
                         <tr key={p.id} className="align-top">
-                          <td className="px-4 py-2.5 text-xs font-medium text-slate-500 tabular">{p.patternId}</td>
+                          <td className="w-40 px-4 py-2.5 align-top text-xs text-slate-500">
+                            <div className="font-medium tabular">{p.patternId}</div>
+                            <div className="mt-0.5 leading-snug text-slate-400">{PATTERN_GUIDE[p.patternId ?? ""]}</div>
+                          </td>
                           <td className="w-full px-2 py-2">
                             {locked ? (
                               <span className="text-slate-800">{p.text}</span>
                             ) : (
                               <input aria-label={`Prompt ${p.patternId}`} className={inputCls} value={p.text} onChange={(e) => setEdits({ ...edits, [p.id]: e.target.value })} />
                             )}
-                            {p.build && <p className="mt-1 text-xs text-slate-400">{p.build.filter(Boolean).join(" + ")}</p>}
+                            {p.origin === "llm" ? (
+                              <p className="mt-1 text-xs text-emerald-600">Written for this keyword by free AI · passed QA</p>
+                            ) : (
+                              p.build && <p className="mt-1 text-xs text-slate-400">Rule template: {p.build.filter(Boolean).join(" + ")}</p>
+                            )}
                           </td>
                           <td className="px-2 py-2.5">
                             {p.tags && (
@@ -137,8 +144,17 @@ export function EcoPrompts({ run }: { run: Run }) {
                     <dd className={cx("text-right tabular font-medium", status.perIntent[i] === 5 ? "text-slate-900" : "text-rose-600")}>{status.perIntent[i] ?? 0} / 5</dd>
                   </div>
                 ))}
-                <dt className="text-slate-500">Noun variants used</dt>
-                <dd className={cx("text-right tabular font-medium", status.variantsUsed >= 4 ? "text-slate-900" : "text-rose-600")}>{status.variantsUsed} (min 4)</dd>
+                {rows.some((r) => r.origin === "llm") ? (
+                  <>
+                    <dt className="text-slate-500">Written for keyword</dt>
+                    <dd className="text-right tabular font-medium text-slate-900">{rows.filter((r) => r.origin === "llm").length} / 25</dd>
+                  </>
+                ) : (
+                  <>
+                    <dt className="text-slate-500">Noun variants used</dt>
+                    <dd className={cx("text-right tabular font-medium", status.variantsUsed >= 4 ? "text-slate-900" : "text-rose-600")}>{status.variantsUsed} (min 4)</dd>
+                  </>
+                )}
                 <dt className="text-slate-500">Search volume</dt>
                 <dd className="text-right font-medium text-slate-900">NEW</dd>
               </dl>
@@ -166,7 +182,7 @@ export function EcoPrompts({ run }: { run: Run }) {
                 Approve 25 prompts
               </Button>
               <Button variant="ghost" className="mt-2 w-full" onClick={() => rebuild(false)} disabled={busy}>
-                <Shuffle className="h-4 w-4" /> Pick other palette values
+                <Shuffle className="h-4 w-4" /> Write new prompts
               </Button>
             </>
           )}

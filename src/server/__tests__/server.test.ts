@@ -71,7 +71,7 @@ test("scheduler: a due project starts exactly one check, which closes itself", a
   const { runDueChecks } = await import("../scheduler");
   const { store } = await import("../storage");
   const brands = [{ name: "Stridely", domain: "stridely.com", aliases: [], role: "client" as const }, { name: "Pacer", domain: "pacer.example", aliases: [], role: "competitor" as const }];
-  const p = await createProject({ name: "Sched", market: "US-EN", platforms: ["Google AI Mode", "ChatGPT"], brands, topics: [{ name: "Trail", keywords: ["trail shoes"] }], schedule: "daily" });
+  const p = await createProject({ name: "Sched", market: "US-EN", platforms: ["Google AI Overview", "ChatGPT"], brands, topics: [{ name: "Trail", keywords: ["trail shoes"] }], schedule: "daily" });
   await store.saveProject({ ...p, nextCheckAt: new Date(Date.now() - 1000).toISOString() });
 
   // Two schedulers firing at the same moment (as on two servers): only one check starts.
@@ -81,7 +81,7 @@ test("scheduler: a due project starts exactly one check, which closes itself", a
   const runId = mine[0].id;
   const run = (await store.getRun(runId))!;
   assert.equal(run.trigger, "schedule");
-  assert.deepEqual(run.setup.platforms, ["Google AI Mode"], "unattended checks leave out paste-only platforms");
+  assert.deepEqual(run.setup.platforms, ["Google AI Overview"], "unattended checks leave out paste-only platforms");
 
   for (let i = 0; i < 100 && (await store.getRun(runId))!.status !== "complete"; i++) await new Promise((r) => setTimeout(r, 100));
   assert.equal((await store.getRun(runId))!.status, "complete");
@@ -135,7 +135,7 @@ test("projects: own prompts join every check with stable ids, generated ones are
   const p = await createProject({
     name: "Own",
     market: "US-EN",
-    platforms: ["Google AI Mode"],
+    platforms: ["Google AI Overview"],
     brands,
     topics: [{ name: "Trail", keywords: ["trail shoes"] }],
     customPrompts: [{ text: "Which trail shoes do ultra runners trust most?", source: "Reddit" }],

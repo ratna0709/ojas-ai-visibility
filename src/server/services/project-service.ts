@@ -12,7 +12,8 @@ import { MANUAL_PLATFORMS, type Brand, type Platform, type Prompt, type Research
 import { config } from "@/server/config";
 import { enqueueRun } from "@/server/queue/job-queue";
 import { NotFound, store } from "@/server/storage";
-import { cleanPalette, freshEcosystem, type Palette } from "@/domain/prompts/ecosystem";
+import { cleanPalette, type Palette } from "@/domain/prompts/ecosystem";
+import { PLATFORM_INFO } from "@/domain/platforms";
 import { aiWording, ecoInput, newRunId, validateSetup, ValidationError } from "./run-service";
 
 export interface ProjectInput {
@@ -34,6 +35,8 @@ export interface ProjectInput {
 
 function check(input: ProjectInput) {
   if (!input.name?.trim()) throw new ValidationError("A project name is required");
+  // Platforms no longer offered are dropped quietly, so older projects still save.
+  if (input.platforms) input.platforms = input.platforms.filter((pl) => !PLATFORM_INFO[pl]?.retired);
   validateSetup({ platforms: input.platforms, brands: input.brands });
   if (!input.keyword?.trim() && !input.topics?.length && !input.customPrompts?.length) throw new ValidationError("Add a keyword or one own prompt");
   let slots;
@@ -150,15 +153,16 @@ export async function startCheck(projectId: string, trigger: "manual" | "schedul
   }
   const seed = newSeed();
   // Scheduled checks run unattended, so platforms that need a person to paste answers are left out.
-  const platforms = trigger === "schedule" ? p.platforms.filter((pl) => !MANUAL_PLATFORMS.includes(pl)) : p.platforms;
+  const offered = p.platforms.filter((pl) => !PLATFORM_INFO[pl]?.retired);
+  const platforms = trigger === "schedule" ? offered.filter((pl) => !MANUAL_PLATFORMS.includes(pl)) : offered;
   const keywords = p.keyword ? [p.keyword] : [...new Set(p.topics.flatMap((t) => t.keywords.map((k) => k.trim()).filter(Boolean)))];
   const setup: ResearchSetup = { name: p.name, keywords, attributes: p.attributes, market: p.market, platforms, brands: p.brands };
   const eco = p.keyword && p.palette;
   // Fresh wording each check: same 25 slots, different palette values, least like the last check.
   const previousTexts = eco ? ((await store.listRuns({ projectId })).sort((a, b) => (b.checkNo ?? 0) - (a.checkNo ?? 0))[0]?.prompts ?? []).map((q) => q.text) : [];
-  const fresh = eco ? freshEcosystem(ecoFor(p), p.palette!, seed, previousTexts) : null;
-  const drafts = fresh ? fresh.rows : fillSlots(slotsFor(p.topics), { seed, market: p.market, attributes: p.attributes, previous: p.lastPatterns });
-  const generated = !eco && p.wording === "ai" && drafts.length ? await aiWording(setup, drafts) : { prompts: drafts, note: fresh ? `Fresh wording: same 25 template slots, ${Math.round((1 - fresh.overlap) * 100)}% different words from the last check${fresh.ready ? "; all pass QA." : "; some failed QA, edit the palette."}` : undefined };
+  const fresh = eco ? await (await import("@/server/llm/eco-writer")).writeEcosystem(ecoFor(p), p.palette!, seed, previousTexts) : null;
+  const drafts = fresh ? fresh.rows.map((r) => ({ ...r, slotId: r.patternId })) : fillSlots(slotsFor(p.topics), { seed, market: p.market, attributes: p.attributes, previous: p.lastPatterns });
+  const generated = !eco && p.wording === "ai" && drafts.length ? await aiWording(setup, drafts) : { prompts: drafts, note: fresh ? `Fresh wording: same 25 slots as the last check. ${fresh.note}` : undefined };
   // Own prompts are asked word for word, after the generated ones.
   const worded = { ...generated, prompts: numberPrompts([...generated.prompts, ...customToPrompts(p.customPrompts ?? [], p.topics, p.brands)]) };
 

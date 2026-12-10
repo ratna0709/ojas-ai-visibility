@@ -13,6 +13,8 @@ import { MANUAL_PLATFORMS, PLATFORMS, type Brand, type Platform } from "@/domain
 const MARKETS = ["India-EN", "US-EN", "UK-EN", "UAE-EN"];
 const emptyComp = () => ({ name: "", domain: "" });
 
+const FORM_KEY = "prompt-radar:new-check";
+
 export default function NewResearch() {
   const router = useRouter();
   const { createRun } = useStore();
@@ -26,6 +28,7 @@ export default function NewResearch() {
   const [comps, setComps] = useState([emptyComp(), emptyComp(), emptyComp(), emptyComp()]);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
   useEffect(() => {
     fetch("/api/capabilities")
       .then((r) => r.json())
@@ -37,6 +40,26 @@ export default function NewResearch() {
       })
       .catch(() => {});
   }, []);
+
+  // Keep what was typed: going back from the prompts page shows the same details.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(FORM_KEY) ?? "null");
+      if (saved) {
+        setName(saved.name ?? "");
+        setKeyword(saved.keyword ?? "");
+        setMarket(saved.market ?? "India-EN");
+        if (saved.client) setClient(saved.client);
+        if (Array.isArray(saved.comps) && saved.comps.length) setComps(saved.comps);
+        if (Array.isArray(saved.platforms) && saved.platforms.length) setPlatforms(saved.platforms);
+      }
+    } catch {}
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (restored) sessionStorage.setItem(FORM_KEY, JSON.stringify({ name, keyword, market, client, comps, platforms }));
+  }, [restored, name, keyword, market, client, comps, platforms]);
 
   const errors = [
     !keyword.trim() && "Enter the keyword.",
@@ -56,12 +79,17 @@ export default function NewResearch() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (errors.length || busy) return;
+    setFailed("");
+    if (errors.length || busy) {
+      document.getElementById("form-errors")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setBusy(true);
     const brands: Brand[] = [
       { name: client.name.trim(), domain: client.domain.trim().toLowerCase(), aliases: client.aliases.split(",").map((s) => s.trim()).filter(Boolean), role: "client" },
       ...comps.filter((c) => c.name.trim() && c.domain.trim()).map((c) => ({ name: c.name.trim(), domain: c.domain.trim().toLowerCase(), aliases: [c.name.trim()], role: "competitor" as const })),
     ];
+    try {
     const run = await createRun({
       name: name.trim() || `${keyword.trim()}: ${market}`,
       keywords: [keyword.trim()],
@@ -69,8 +97,12 @@ export default function NewResearch() {
       market,
       platforms: PLATFORMS.filter((p) => platforms.includes(p)),
       brands,
-    }, "eco").finally(() => setBusy(false));
+    }, "eco");
     router.push(`/research/${run.id}/prompts`);
+    } catch {
+      setFailed("Could not build the prompts. Check your connection and try again.");
+      setBusy(false);
+    }
   }
 
   return (
@@ -146,8 +178,10 @@ export default function NewResearch() {
             </div>
           </Card>
           <PlatformPicker value={platforms} onChange={setPlatforms} caps={caps} />
+          {failed && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{failed}</div>}
           {touched && errors.length > 0 && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div id="form-errors" role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p className="font-medium">Fill these first:</p>
               <ul className="list-disc pl-4">
                 {errors.map((e) => (
                   <li key={e}>{e}</li>

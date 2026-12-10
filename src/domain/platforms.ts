@@ -31,8 +31,8 @@ export interface PlatformInfo {
 export const PLATFORM_INFO: Record<Platform, PlatformInfo> = {
   Gemini: { how: "live", provider: "gemini", cost: 1, keyEnv: "GEMINI_API_KEY", via: "Gemini API", web: false, note: "Google Gemini API. Web search is off on the free key, so the answer comes from the model." },
   "Google AI Overview": { how: "live", provider: "serpapi", cost: 2, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · AI Overview", web: true, note: "The AI box on Google results. Up to 2 searches a prompt." },
-  "Google AI Mode": { how: "live", provider: "serpapi", cost: 1, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · AI Mode", web: true, note: "Google's AI Mode tab, with cited sources." },
-  "Bing Copilot": { how: "live", provider: "serpapi", cost: 1, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · Bing Copilot", web: true, note: "Microsoft Copilot answers, with cited sources." },
+  "Google AI Mode": { how: "live", provider: "serpapi", cost: 1, retired: true, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · AI Mode", web: true, note: "Google's AI Mode tab, with cited sources." },
+  "Bing Copilot": { how: "live", provider: "serpapi", cost: 1, retired: true, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · Bing Copilot", web: true, note: "Microsoft Copilot answers, with cited sources." },
   "OpenAI gpt-oss": { how: "live", provider: "groq", cost: 1, keyEnv: "GROQ_API_KEY", via: "Groq · gpt-oss", web: false, note: "OpenAI's free open model, run on Groq. Not the ChatGPT app: no web search, no cited sources." },
   ChatGPT: { how: "manual", web: true, openUrl: "https://chatgpt.com/?q=", note: "Paste answers from chatgpt.com." },
   Perplexity: { how: "manual", web: true, openUrl: "https://www.perplexity.ai/search?q=", note: "Paste answers from perplexity.ai." },

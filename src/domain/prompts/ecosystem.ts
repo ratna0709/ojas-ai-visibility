@@ -323,6 +323,36 @@ export const PATTERNS: Pattern[] = [
   } },
 ];
 
+
+/** What each pattern asks, in plain words. Shown in the table and given to the AI writer. */
+export const PATTERN_GUIDE: Record<string, string> = {
+  "INF-01": "What the product is: its main types or what makes it what it is",
+  "INF-02": "Why people in this market choose it for a real use or occasion",
+  "INF-03": "The different kinds of it and how they differ",
+  "INF-04": "Whether it suits a real situation (season, weather, occasion)",
+  "INF-05": "How to tell a genuine or good-quality one from a poor one",
+  "CMP-01": "Two real materials, types or options of it compared for one use",
+  "CMP-02": "The difference between two real styles or variants of it",
+  "CMP-03": "Which option is better value for a specific buyer",
+  "CMP-04": "Two named competitor brands compared for this product",
+  "CMP-05": "Cheaper vs pricier versions: is the extra cost worth it",
+  "INS-01": "How to wear, use or set it up, step by step",
+  "INS-02": "How to choose the right one for a person, body type or need",
+  "INS-03": "How to check quality or authenticity before buying online",
+  "INS-04": "How to wash, store or care for it",
+  "INS-05": "Practical tips to get more out of it or style it",
+  "CML-01": "Best options for a specific buyer group",
+  "CML-02": "Which type is best for a specific need or daily use",
+  "CML-03": "Top brands for it in this market (no brand named in the prompt)",
+  "CML-04": "Best options within a realistic budget for an occasion",
+  "CML-05": "Recommendations for what is trending this year",
+  "TRN-01": "Buy it online with a local payment or delivery need",
+  "TRN-02": "Where to buy a genuine one online in this country",
+  "TRN-03": "What it costs for a specific type or buyer",
+  "TRN-04": "Shop it for an occasion with a delivery or offer condition",
+  "TRN-05": "Order it online with a fast delivery or return need",
+};
+
 export const TAGS_BY_PATTERN: Record<string, EcoTags> = Object.fromEntries(PATTERNS.map((p) => [p.id, p.tags]));
 
 // ---------- generation ----------
@@ -403,6 +433,7 @@ export function ecoStatus(rows: EcoPrompt[], palette: Palette): EcoStatus {
   const perIntent: Record<string, number> = {};
   for (const r of rows) perIntent[r.intent] = (perIntent[r.intent] ?? 0) + 1;
   const failing = rows.filter((r) => !qaPass(r.qa)).length;
+  const ruleBuilt = rows.every((r) => r.origin !== "llm");
   const variants = (palette.values.nounVariants ?? []).filter((v) => rows.some((r) => r.text.toLowerCase().includes(v.toLowerCase())));
   const counts = new Map<string, number>();
   for (const col of PALETTE_COLUMNS) {
@@ -417,8 +448,9 @@ export function ecoStatus(rows: EcoPrompt[], palette: Palette): EcoStatus {
   if (rows.length !== 25) issues.push(`${rows.length} prompts, need 25`);
   for (const [k, c] of Object.entries(perIntent)) if (c !== 5) issues.push(`${k}: ${c}, need 5`);
   if (failing) issues.push(`${failing} prompt${failing > 1 ? "s" : ""} fail QA`);
-  if (variants.length < 4) issues.push(`${variants.length} noun variants used, need 4`);
-  if (overUsed.length) issues.push(`Used more than ${MAX_VALUE_USES} times: ${overUsed.join(", ")}`);
+  if (ruleBuilt && variants.length < 4) issues.push(`${variants.length} noun variants used, need 4`);
+  if (ruleBuilt && overUsed.length) issues.push(`Used more than ${MAX_VALUE_USES} times: ${overUsed.join(", ")}`);
+  if (ruleBuilt && palette.source === "generic") issues.push("No free AI was available, so a generic word list was used. Edit the palette for this keyword, or try again when the AI quota resets");
   return { ready: !issues.length, perIntent, failing, variantsUsed: variants.length, overUsed, issues };
 }
 
@@ -457,17 +489,18 @@ export function genericPalette(input: EcoInput): Palette {
       core: k,
       verb: "use",
       values: {
-        nounVariants: [`premium ${k}`, `budget ${k}`, `handmade ${k}`, `eco-friendly ${k}`, `compact ${k}`, `classic ${k}`],
-        usp: ["durable", "lightweight", "long-lasting", "easy to clean", "value for money", "premium"],
-        material: ["natural", "organic", "recycled", "stainless steel", "cotton", "bamboo"],
-        style: ["modern", "traditional", "minimalist", "handcrafted", "designer", "vintage"],
-        colour: ["black", "white", "pastel", "neutral", "bold", "earthy"],
-        label: ["certified", "authentic", "chemical-free", "eco-certified", "hypoallergenic", "verified"],
-        audience: ["beginners", "families", "working professionals", "students", "gifting", "seniors"],
-        fit: ["small spaces", "everyday use", "travel", "large families", "sensitive users", "heavy use"],
-        occasion: ["daily use", "gifting", "the festive season", "weekend trips", "special occasions", "office use"],
-        location: [`in ${L.country}`, "at home", "at work", "for outdoor use", "in humid weather", "in cities"],
-        pack: ["in a gift box", "with a warranty", "in a combo pack", "with free accessories", "in a family pack"],
+        // Neutral words that fit almost any product, so no odd pairs like "stainless steel saree".
+        nounVariants: [`premium ${k}`, `budget ${k}`, `handmade ${k}`, `classic ${k}`, `everyday ${k}`, `new ${k}`],
+        usp: ["good quality", "durable", "lightweight", "comfortable", "value for money", "long-lasting"],
+        material: ["premium", "affordable", "handmade", "high-quality", "everyday", "classic"],
+        style: ["modern", "traditional", "simple", "designer", "classic", "trendy"],
+        colour: ["black", "white", "red", "blue", "pastel", "bright"],
+        label: ["genuine", "original", "good quality", "well-reviewed", "certified", "authentic"],
+        audience: ["beginners", "women", "men", "students", "working professionals", "gifting"],
+        fit: ["everyday use", "beginners", "regular use", "first-time buyers", "long hours", "travel"],
+        occasion: ["daily use", "gifting", "the festive season", "office wear", "weddings", "special occasions"],
+        location: [`in ${L.country}`, "at home", "at work", "in summer", "in winter", "in cities"],
+        pack: ["in a gift box", "with a warranty", "in a combo pack", "with easy returns", "in a set of two"],
         price: budgets.map((b) => `under ${b}`),
         competitors: input.competitors,
       },

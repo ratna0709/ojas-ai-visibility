@@ -4,7 +4,7 @@
  */
 import { summarize } from "@/domain/analytics/findings";
 import { generatePrompts, newSeed } from "@/domain/prompts/engine";
-import { checkRows, cleanPalette, ecoInput, generateEcosystem, type Palette } from "@/domain/prompts/ecosystem";
+import { checkRows, cleanPalette, ecoInput, type Palette } from "@/domain/prompts/ecosystem";
 export { ecoInput };
 import { MANUAL_PLATFORMS, PLATFORMS, type Prompt, type ResearchSetup, type Run, type RunStatus, type TemplateVersion } from "@/domain/types";
 import { config } from "@/server/config";
@@ -57,7 +57,8 @@ async function buildPrompts(setup: ResearchSetup, version: TemplateVersion, seed
 async function buildEcosystem(setup: ResearchSetup, seed: number, palette?: Palette) {
   const input = ecoInput(setup);
   const drafted = palette ? { palette, note: "Prompts rebuilt from your palette." } : await (await import("@/server/llm/palette")).draftPalette(input);
-  return { prompts: generateEcosystem(input, drafted.palette, seed), palette: drafted.palette, note: drafted.note, version: "eco" as const };
+  const written = await (await import("@/server/llm/eco-writer")).writeEcosystem(input, drafted.palette, seed);
+  return { prompts: written.rows, palette: drafted.palette, note: written.note, version: "eco" as const };
 }
 
 export async function createRun(setup: ResearchSetup, version?: TemplateVersion) {

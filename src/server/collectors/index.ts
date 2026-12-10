@@ -64,7 +64,8 @@ const gemini: Collector = {
     await spend("gemini");
     const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
     // Search grounding gives cited sources but has its own quota, which some free keys lack.
-    const grounded = process.env.GEMINI_GROUNDING !== "off";
+    // Grounding (Google Search) is billed separately: only when explicitly turned on.
+    const grounded = process.env.GEMINI_GROUNDING === "on";
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },

@@ -157,9 +157,10 @@ export const pgStore: Store = {
   async useQuota(key, period, n, limit) {
     // One statement: insert or add, but only while the total stays within the limit.
     const rows = await q<{ used: number }>(
-      `insert into usage (key, period, used) select $1, $2, $3 where $3 <= $4
+      // Explicit casts: each parameter is used twice, and Postgres must not guess its type.
+      `insert into usage (key, period, used) select $1::text, $2::text, $3::int where $3::int <= $4::int
        on conflict (key, period) do update set used = usage.used + excluded.used
-       where usage.used + excluded.used <= $4
+       where usage.used + excluded.used <= $4::int
        returning used`,
       [key, period, n, limit],
     );

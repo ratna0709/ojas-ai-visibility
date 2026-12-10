@@ -27,6 +27,11 @@ export interface Project {
   platforms: Platform[];
   brands: Brand[];
   topics: Topic[];
+  /** One-keyword projects: 25 template prompts from this keyword's palette (topics are then unused). */
+  keyword?: string;
+  palette?: import("@/domain/prompts/ecosystem").Palette;
+  /** Fixed so every check asks the same 25 prompts: changes over time are then real, not wording. */
+  ecoSeed?: number;
   /** Own prompts, asked exactly as written. Count towards the 100-prompt limit. */
   customPrompts?: CustomPrompt[];
   attributes: string[];

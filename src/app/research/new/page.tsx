@@ -1,56 +1,45 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { Button, Card, CardHeader, Field, PageHeader, inputCls } from "@/components/ui";
 import { DEMO_BRANDS, DEMO_KEYWORDS } from "@/domain/demo/demo-source";
-import { DEFAULT_ATTRIBUTES, nearDuplicateKeywords } from "@/domain/prompts/engine";
 import { useStore } from "@/client/store";
 import { PlatformPicker, type PlatformCaps } from "@/components/platform-picker";
-import { MANUAL_PLATFORMS, PLATFORMS, type Brand, type Platform, type TemplateVersion } from "@/domain/types";
+import { OFFERED_PLATFORMS } from "@/domain/platforms";
+import { MANUAL_PLATFORMS, PLATFORMS, type Brand, type Platform } from "@/domain/types";
 
 const MARKETS = ["India-EN", "US-EN", "UK-EN", "UAE-EN"];
-const VERSIONS: { v: TemplateVersion; label: string; hint: string; needsLlm?: boolean }[] = [
-  { v: "v3", label: "AI-written (v3)", hint: "Claude rewrites each slot in fresh, natural wording for this client. Every line is checked; failures fall back to the bank.", needsLlm: true },
-  { v: "v2", label: "Varied (v2)", hint: "70+ patterns, 7 phrasing styles and personas, picked fresh for each run. Hard for other tools to mirror." },
-  { v: "v1", label: "Classic (v1)", hint: "The fixed 25-pattern template. Use it only to compare with older runs." },
-];
 const emptyComp = () => ({ name: "", domain: "" });
 
 export default function NewResearch() {
   const router = useRouter();
   const { createRun } = useStore();
   const [name, setName] = useState("");
-  const [keywords, setKeywords] = useState(["", "", "", "", ""]);
-  const [attributes, setAttributes] = useState("");
+  const [keyword, setKeyword] = useState("");
   const [market, setMarket] = useState("India-EN");
   // Default: every automatic platform, plus the two most used paste-in ones.
-  const [platforms, setPlatforms] = useState<Platform[]>(PLATFORMS.filter((p) => !MANUAL_PLATFORMS.includes(p) || p === "ChatGPT" || p === "Perplexity"));
+  const [platforms, setPlatforms] = useState<Platform[]>(OFFERED_PLATFORMS.filter((p) => !MANUAL_PLATFORMS.includes(p) || p === "ChatGPT" || p === "Perplexity"));
   const [caps, setCaps] = useState<Partial<Record<Platform, PlatformCaps>>>();
   const [client, setClient] = useState({ name: "", domain: "", aliases: "" });
   const [comps, setComps] = useState([emptyComp(), emptyComp(), emptyComp(), emptyComp()]);
   const [touched, setTouched] = useState(false);
-  const [version, setVersion] = useState<TemplateVersion>("v2");
   const [busy, setBusy] = useState(false);
-  const [llm, setLlm] = useState(false);
   useEffect(() => {
     fetch("/api/capabilities")
       .then((r) => r.json())
       .then((c) => {
-        setLlm(!!c.llm);
         if (c.platforms) {
           setCaps(c.platforms);
           setPlatforms((ps) => ps.filter((p) => c.platforms[p]?.available !== false));
         }
-        if (c.llm) setVersion("v3");
       })
       .catch(() => {});
   }, []);
 
-  const dupes = useMemo(() => nearDuplicateKeywords(keywords.filter(Boolean)), [keywords]);
   const errors = [
-    keywords.some((k) => !k.trim()) && "Enter all 5 keywords.",
+    !keyword.trim() && "Enter the keyword.",
     !client.name.trim() && "Enter the client brand name.",
     !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(client.domain.trim()) && "Enter a valid client domain, for example gardenvareli.com.",
     platforms.length === 0 && "Choose at least one platform.",
@@ -58,8 +47,7 @@ export default function NewResearch() {
 
   function fillDemo() {
     setName("Sarees: India-EN");
-    setKeywords([...DEMO_KEYWORDS]);
-    setAttributes(DEFAULT_ATTRIBUTES.join(", "));
+    setKeyword(DEMO_KEYWORDS[0]);
     const c = DEMO_BRANDS.find((b) => b.role === "client")!;
     setClient({ name: c.name, domain: c.domain, aliases: c.aliases.join(", ") });
     setComps(DEMO_BRANDS.filter((b) => b.role === "competitor").map((b) => ({ name: b.name, domain: b.domain })));
@@ -75,13 +63,13 @@ export default function NewResearch() {
       ...comps.filter((c) => c.name.trim() && c.domain.trim()).map((c) => ({ name: c.name.trim(), domain: c.domain.trim().toLowerCase(), aliases: [c.name.trim()], role: "competitor" as const })),
     ];
     const run = await createRun({
-      name: name.trim() || `${keywords[0]}: ${market}`,
-      keywords: keywords.map((k) => k.trim()),
-      attributes: attributes.split(",").map((s) => s.trim()).filter(Boolean),
+      name: name.trim() || `${keyword.trim()}: ${market}`,
+      keywords: [keyword.trim()],
+      attributes: [],
       market,
       platforms: PLATFORMS.filter((p) => platforms.includes(p)),
       brands,
-    }, version).finally(() => setBusy(false));
+    }, "eco").finally(() => setBusy(false));
     router.push(`/research/${run.id}/prompts`);
   }
 
@@ -90,7 +78,7 @@ export default function NewResearch() {
       <PageHeader
         eyebrow="Step 1 of 5"
         title="New research"
-        description="Prompts are generated only from the keywords and the shared template. Client and competitor details are used later, only in analysis."
+        description="One keyword gives 25 non-branded prompts, 5 per intent, from the fixed template. A free AI drafts the keyword's modifiers once; rules build and check every prompt. The client brand never appears in a prompt; competitors appear only in one comparison prompt."
         actions={
           <Button type="button" variant="secondary" onClick={fillDemo}>
             <Sparkles className="h-4 w-4" /> Fill demo values
@@ -101,32 +89,13 @@ export default function NewResearch() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
-            <CardHeader title="Topic" subtitle="Exactly 5 keywords. Each keyword is used once in every intent." />
-            <div className="space-y-4 p-5">
+            <CardHeader title="Keyword" subtitle="One product or category noun, e.g. saree, running shoes, face serum." />
+            <div className="grid gap-4 p-5 sm:grid-cols-2">
+              <Field label="Keyword">
+                <input id="kw-0" className={inputCls} value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={DEMO_KEYWORDS[0]} />
+              </Field>
               <Field label="Research name">
                 <input id="run-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Sarees: India-EN" />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {keywords.map((k, i) => (
-                  <Field key={i} label={`Keyword ${i + 1}`}>
-                    <input
-                      id={`kw-${i}`}
-                      className={inputCls}
-                      value={k}
-                      onChange={(e) => setKeywords((ks) => ks.map((x, j) => (j === i ? e.target.value : x)))}
-                      placeholder={DEMO_KEYWORDS[i]}
-                    />
-                  </Field>
-                ))}
-              </div>
-              {dupes.length > 0 && (
-                <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  Very similar keywords give less varied prompts: {dupes.map(([a, b]) => `"${a}" / "${b}"`).join(", ")}.
-                </p>
-              )}
-              <Field label="Attributes (optional)" hint="Comma separated, e.g. fabrics, price points or occasions. Used in prompts like “silk vs cotton saree”.">
-                <input id="attributes" className={inputCls} value={attributes} onChange={(e) => setAttributes(e.target.value)} placeholder={DEFAULT_ATTRIBUTES.join(", ")} />
               </Field>
             </div>
           </Card>
@@ -176,25 +145,6 @@ export default function NewResearch() {
               </select>
             </div>
           </Card>
-          <Card>
-            <CardHeader title="Prompt patterns" subtitle="How the 25 prompts are worded." />
-            <ul className="divide-y divide-slate-100">
-              {VERSIONS.map((o) => (
-                <li key={o.v}>
-                  <label className="flex cursor-pointer items-start gap-3 px-5 py-3">
-                    <input id={`tv-${o.v}`} type="radio" name="template" className="mt-1 h-4 w-4 accent-indigo-600" checked={version === o.v} disabled={o.needsLlm && !llm} onChange={() => setVersion(o.v)} />
-                    <span className={o.needsLlm && !llm ? "opacity-50" : undefined}>
-                      <span className="block text-sm font-medium">
-                        {o.label}
-                        {o.needsLlm && !llm && <span className="ml-1 text-xs font-normal text-slate-500">(set up Claude to enable)</span>}
-                      </span>
-                      <span className="block text-xs text-slate-500">{o.hint}</span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </Card>
           <PlatformPicker value={platforms} onChange={setPlatforms} caps={caps} />
           {touched && errors.length > 0 && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -206,7 +156,7 @@ export default function NewResearch() {
             </div>
           )}
           <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? (version === "v3" ? "Writing prompts with AI…" : "Generating…") : "Generate 25 prompts"}
+            {busy ? "Building palette and prompts…" : "Generate 25 prompts"}
           </Button>
         </div>
       </div>

@@ -24,6 +24,8 @@ export interface PlatformInfo {
   openUrl?: string;
   /** One line for the forms. */
   note: string;
+  /** No longer offered for new runs (kept so old runs still show). */
+  retired?: boolean;
 }
 
 export const PLATFORM_INFO: Record<Platform, PlatformInfo> = {
@@ -32,14 +34,24 @@ export const PLATFORM_INFO: Record<Platform, PlatformInfo> = {
   "Google AI Mode": { how: "live", provider: "serpapi", cost: 1, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · AI Mode", web: true, note: "Google's AI Mode tab, with cited sources." },
   "Bing Copilot": { how: "live", provider: "serpapi", cost: 1, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · Bing Copilot", web: true, note: "Microsoft Copilot answers, with cited sources." },
   "OpenAI gpt-oss": { how: "live", provider: "groq", cost: 1, keyEnv: "GROQ_API_KEY", via: "Groq · gpt-oss", web: false, note: "OpenAI's free open model, run on Groq. Not the ChatGPT app: no web search, no cited sources." },
-  ChatGPT: { how: "manual", web: true, openUrl: "https://chatgpt.com/", note: "Paste answers from chatgpt.com." },
-  Perplexity: { how: "manual", web: true, openUrl: "https://www.perplexity.ai/", note: "Paste answers from perplexity.ai." },
-  Claude: { how: "manual", web: true, openUrl: "https://claude.ai/", note: "Paste answers from claude.ai." },
-  Grok: { how: "manual", web: true, openUrl: "https://grok.com/", note: "Paste answers from grok.com or X." },
-  DeepSeek: { how: "manual", web: true, openUrl: "https://chat.deepseek.com/", note: "Paste answers from chat.deepseek.com." },
+  ChatGPT: { how: "manual", web: true, openUrl: "https://chatgpt.com/?q=", note: "Paste answers from chatgpt.com." },
+  Perplexity: { how: "manual", web: true, openUrl: "https://www.perplexity.ai/search?q=", note: "Paste answers from perplexity.ai." },
+  Claude: { how: "manual", web: true, openUrl: "https://claude.ai/", note: "Paste answers from claude.ai.", retired: true },
+  Grok: { how: "manual", web: true, openUrl: "https://grok.com/", note: "Paste answers from grok.com or X.", retired: true },
+  DeepSeek: { how: "manual", web: true, openUrl: "https://chat.deepseek.com/", note: "Paste answers from chat.deepseek.com.", retired: true },
 };
 
 // The two lists must agree.
 for (const p of MANUAL_PLATFORMS) if (PLATFORM_INFO[p].how !== "manual") throw new Error(`${p} is listed as manual`);
 
 export const LIVE_PLATFORMS = (Object.keys(PLATFORM_INFO) as Platform[]).filter((p) => PLATFORM_INFO[p].how === "live");
+
+/** Platforms offered for new runs and projects. */
+export const OFFERED_PLATFORMS = (Object.keys(PLATFORM_INFO) as Platform[]).filter((p) => !PLATFORM_INFO[p].retired);
+
+/** One click: open the platform with the prompt already typed in (ChatGPT and Perplexity read ?q=). */
+export function askUrl(platform: Platform, text: string) {
+  const u = PLATFORM_INFO[platform].openUrl;
+  if (!u) return null;
+  return u.endsWith("q=") ? u + encodeURIComponent(text) : u;
+}

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Prompt, Response, Run, ResearchSetup, TemplateVersion } from "@/domain/types";
+import type { Palette } from "@/domain/prompts/ecosystem";
 
 /**
  * Client view of the server-side run store (/api/runs). Every user sees the same runs,
@@ -14,7 +15,7 @@ interface Store {
   createRun: (setup: ResearchSetup, templateVersion?: TemplateVersion) => Promise<Run>;
   updateRun: (id: string, patch: Partial<Run>) => Promise<void>;
   updatePrompts: (id: string, prompts: Prompt[]) => Promise<void>;
-  regeneratePrompts: (id: string, version?: TemplateVersion) => Promise<void>;
+  regeneratePrompts: (id: string, version?: TemplateVersion, palette?: Palette) => Promise<void>;
   deleteRun: (id: string) => Promise<void>;
   resetDemo: () => Promise<void>;
   refreshRun: (id: string) => Promise<void>;
@@ -60,7 +61,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const patch = useCallback(async (id: string, body: object) => put(await api<Run>(`/api/runs/${id}`, { method: "PATCH", body: JSON.stringify(body) })), [put]);
   const updateRun = useCallback((id: string, p: Partial<Run>) => patch(id, { status: p.status, prompts: p.prompts }), [patch]);
   const updatePrompts = useCallback((id: string, prompts: Prompt[]) => patch(id, { prompts }), [patch]);
-  const regeneratePrompts = useCallback((id: string, version?: TemplateVersion) => patch(id, { regenerate: { version } }), [patch]);
+  const regeneratePrompts = useCallback((id: string, version?: TemplateVersion, palette?: Palette) => patch(id, { regenerate: { version, palette } }), [patch]);
   const refreshRun = useCallback(async (id: string) => put(await api<Run>(`/api/runs/${id}`)), [put]);
 
   const deleteRun = useCallback(async (id: string) => {

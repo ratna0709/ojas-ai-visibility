@@ -1,8 +1,8 @@
 "use client";
 
 import { Card, CardHeader, cx } from "@/components/ui";
-import { PLATFORM_INFO } from "@/domain/platforms";
-import { PLATFORMS, type Platform } from "@/domain/types";
+import { OFFERED_PLATFORMS, PLATFORM_INFO } from "@/domain/platforms";
+import type { Platform } from "@/domain/types";
 
 export interface PlatformCaps {
   how: "live" | "manual";
@@ -19,8 +19,8 @@ export interface PlatformCaps {
  */
 export function PlatformPicker({ value, onChange, caps }: { value: Platform[]; onChange: (v: Platform[]) => void; caps?: Partial<Record<Platform, PlatformCaps>> }) {
   const groups: { title: string; list: Platform[] }[] = [
-    { title: "Automatic (free)", list: PLATFORMS.filter((p) => PLATFORM_INFO[p].how === "live") },
-    { title: "Paste in (no free API)", list: PLATFORMS.filter((p) => PLATFORM_INFO[p].how === "manual") },
+    { title: "Automatic (free)", list: OFFERED_PLATFORMS.filter((p) => PLATFORM_INFO[p].how === "live") },
+    { title: "Paste in (no free API)", list: OFFERED_PLATFORMS.filter((p) => PLATFORM_INFO[p].how === "manual") },
   ];
   return (
     <Card>

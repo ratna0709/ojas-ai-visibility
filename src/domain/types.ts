@@ -78,10 +78,16 @@ export interface Prompt {
   source?: string;
   /** Names a tracked brand, so it is left out of visibility metrics (it would inflate them). */
   branded?: boolean;
+  /** Ecosystem prompts: template tags, slot values (Prefix, USP, Product noun, Attribute, Suffix), QA and volume. */
+  tags?: import("@/domain/prompts/ecosystem").EcoTags;
+  build?: string[];
+  qa?: import("@/domain/prompts/ecosystem").EcoQa;
+  searchVolume?: string;
 }
 
 /** v1 = fixed template; v2 = varied bank, seeded per run; v3 = v2 slots rewritten by Claude. */
-export type TemplateVersion = "v1" | "v2" | "v3";
+/** eco = one keyword -> 25 prompts from the Prompt Intent Ecosystem template (default). */
+export type TemplateVersion = "v1" | "v2" | "v3" | "eco";
 
 export interface Citation {
   position: number;
@@ -164,6 +170,8 @@ export interface Run {
   completedAt?: string;
   /** Tasks and the saved target made from this run (see domain/plan). */
   plan?: Plan;
+  /** Ecosystem runs: the modifier palette the prompts were built from (editable while draft). */
+  palette?: import("@/domain/prompts/ecosystem").Palette;
 }
 
 export type JobState = "queued" | "running" | "done" | "failed";

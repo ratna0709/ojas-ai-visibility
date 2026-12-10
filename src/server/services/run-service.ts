@@ -3,7 +3,9 @@
  * storage, queue and LLM modules. Nothing below this layer knows about HTTP.
  */
 import { summarize } from "@/domain/analytics/findings";
-import { generatePrompts, LATEST_TEMPLATE, newSeed } from "@/domain/prompts/engine";
+import { generatePrompts, newSeed } from "@/domain/prompts/engine";
+import { checkRows, cleanPalette, ecoInput, generateEcosystem, type Palette } from "@/domain/prompts/ecosystem";
+export { ecoInput };
 import { MANUAL_PLATFORMS, PLATFORMS, type Prompt, type ResearchSetup, type Run, type RunStatus, type TemplateVersion } from "@/domain/types";
 import { config } from "@/server/config";
 import { liveAvailable } from "@/server/collectors";
@@ -21,6 +23,8 @@ export const newRunId = () => `run-${Date.now().toString(36)}-${Math.random().to
 export function validateSetup(setup: Partial<ResearchSetup>) {
   const bad = (setup.platforms ?? []).filter((p) => !(PLATFORMS as readonly string[]).includes(p));
   if (!setup.platforms?.length || bad.length) throw new ValidationError(`Unknown or missing platforms: ${bad.join(", ") || "none given"}`);
+  const retired = setup.platforms.filter((p) => PLATFORM_INFO[p].retired);
+  if (retired.length) throw new ValidationError(`No longer offered: ${retired.join(", ")}`);
   // Live mode: a live platform needs its key, or its answers would never arrive.
   if (config.mode === "live") {
     const off = setup.platforms.filter((p) => PLATFORM_INFO[p].how === "live" && !liveAvailable(p));
@@ -49,11 +53,20 @@ async function buildPrompts(setup: ResearchSetup, version: TemplateVersion, seed
   return { version: effective, ...(await aiWording(setup, drafts)) };
 }
 
-export async function createRun(setup: ResearchSetup, version: TemplateVersion = LATEST_TEMPLATE) {
-  if (!setup?.keywords || setup.keywords.length !== 5 || setup.keywords.some((k) => !k.trim())) throw new ValidationError("Exactly 5 keywords are required");
+/** One keyword -> 25 prompts. AI (free) only drafts the palette; rules build and check the prompts. */
+async function buildEcosystem(setup: ResearchSetup, seed: number, palette?: Palette) {
+  const input = ecoInput(setup);
+  const drafted = palette ? { palette, note: "Prompts rebuilt from your palette." } : await (await import("@/server/llm/palette")).draftPalette(input);
+  return { prompts: generateEcosystem(input, drafted.palette, seed), palette: drafted.palette, note: drafted.note, version: "eco" as const };
+}
+
+export async function createRun(setup: ResearchSetup, version?: TemplateVersion) {
+  const n = setup?.keywords?.filter((k) => k?.trim()).length ?? 0;
+  const eco = version === "eco" || (version === undefined && n === 1);
+  if (eco ? n !== 1 : n !== 5) throw new ValidationError(eco ? "Enter one keyword" : "Exactly 5 keywords are required");
   validateSetup(setup);
   const seed = newSeed();
-  const built = await buildPrompts(setup, version, seed);
+  const built = eco ? await buildEcosystem({ ...setup, keywords: [setup.keywords.find((k) => k.trim())!] }, seed) : { palette: undefined, ...(await buildPrompts(setup, version ?? "v2", seed)) };
   return store.insertRun({
     id: newRunId(),
     createdAt: new Date().toISOString(),
@@ -65,23 +78,30 @@ export async function createRun(setup: ResearchSetup, version: TemplateVersion =
     seed,
     promptNote: built.note,
     geminiRepeats: config.geminiRepeats,
+    palette: built.palette,
   });
 }
 
-export async function updateRun(id: string, body: { prompts?: Prompt[]; status?: RunStatus; regenerate?: { version?: TemplateVersion } }) {
+export async function updateRun(id: string, body: { prompts?: Prompt[]; status?: RunStatus; regenerate?: { version?: TemplateVersion; palette?: Palette } }) {
   // Generate outside the update: an LLM call can take a while and must not block this run's other writes.
   const current = await requireRun(id);
+  const ecoRun = current.templateVersion === "eco";
   const regen =
     body.regenerate && current.status === "draft" && !current.projectId
       ? await (async () => {
           const seed = newSeed();
-          return { seed, ...(await buildPrompts(current.setup, body.regenerate!.version ?? current.templateVersion ?? LATEST_TEMPLATE, seed)) };
+          if (ecoRun) {
+            const pal = body.regenerate!.palette ? cleanPalette(body.regenerate!.palette, ecoInput(current.setup), "edited") : current.palette;
+            return { seed, ...(await buildEcosystem(current.setup, seed, pal)) };
+          }
+          return { seed, palette: undefined, ...(await buildPrompts(current.setup, body.regenerate!.version ?? current.templateVersion ?? "v2", seed)) };
         })()
       : null;
   return store.updateRun(id, (r) => {
     const draft = r.status === "draft";
-    if (regen && draft) Object.assign(r, { prompts: regen.prompts, templateVersion: regen.version, seed: regen.seed, promptNote: regen.note });
-    if (body.prompts && draft) r.prompts = body.prompts;
+    if (regen && draft) Object.assign(r, { prompts: regen.prompts, templateVersion: regen.version, seed: regen.seed, promptNote: regen.note, ...(regen.palette ? { palette: regen.palette } : {}) });
+    // Edited ecosystem prompts are re-checked so the QA columns stay true.
+    if (body.prompts && draft) r.prompts = ecoRun ? checkRows(body.prompts, ecoInput(r.setup), r.palette) : body.prompts;
     if (body.status) {
       r.status = body.status;
       if (body.status === "complete") r.completedAt ??= new Date().toISOString();

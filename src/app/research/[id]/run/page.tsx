@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, ClipboardPaste, Copy, ExternalLink, Loader
 import { Badge, Button, Card, CardHeader, cx } from "@/components/ui";
 import { domainOf, parseCitations } from "@/domain/classification/classify";
 import { useStore } from "@/client/store";
-import { PLATFORM_INFO } from "@/domain/platforms";
+import { PLATFORM_INFO, askUrl } from "@/domain/platforms";
 import { MANUAL_PLATFORMS, type Platform, type PlatformProgress } from "@/domain/types";
 
 const AUTO_META = Object.fromEntries(
@@ -14,7 +14,6 @@ const AUTO_META = Object.fromEntries(
     .filter(([, i]) => i.how === "live")
     .map(([p, i]) => [p, { via: i.via ?? p, per: 1 }]),
 ) as Partial<Record<Platform, { via: string; per: number }>>;
-const OPEN_URL = Object.fromEntries(Object.entries(PLATFORM_INFO).map(([p, i]) => [p, i.openUrl])) as Partial<Record<Platform, string>>;
 
 interface ProgressPayload {
   status: string;
@@ -80,8 +79,15 @@ export default function RunPage() {
     }
   }
 
-  async function saveCapture() {
+  async function saveCapture(askNext = false) {
     if (!active) return;
+    // Open the next prompt now, inside the click: browsers block tabs opened after an await.
+    if (askNext) {
+      const done = new Set(captured).add(`${active.platform}|${active.promptId}`);
+      const next = run.prompts.find((q) => !done.has(`${active.platform}|${q.id}`));
+      const url = next && askUrl(active.platform, next.text);
+      if (url) window.open(url, "_blank", "noopener");
+    }
     setSaving(true);
     try {
       await post(`/api/runs/${run.id}/captures`, { platform: active.platform, promptId: active.promptId, text: paste });
@@ -247,8 +253,8 @@ export default function RunPage() {
                   <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(activePrompt.text).catch(() => {})}>
                     <Copy className="h-4 w-4" /> Copy prompt
                   </Button>
-                  <a className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium shadow-sm hover:bg-slate-50" href={OPEN_URL[active!.platform]} target="_blank" rel="noreferrer">
-                    <ExternalLink className="h-4 w-4" /> Open {active!.platform}
+                  <a className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700" href={askUrl(active!.platform, activePrompt.text) ?? "#"} target="_blank" rel="noreferrer">
+                    <ExternalLink className="h-4 w-4" /> Ask in {active!.platform}
                   </a>
                 </div>
                 <label className="block">
@@ -275,9 +281,14 @@ export default function RunPage() {
                     ))}
                   </ul>
                 </div>
-                <Button onClick={saveCapture} disabled={!paste.trim() || saving}>
-                  {saving ? "Saving…" : "Save and next"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => saveCapture()} disabled={!paste.trim() || saving}>
+                    {saving ? "Saving…" : "Save and next"}
+                  </Button>
+                  <Button variant="secondary" onClick={() => saveCapture(true)} disabled={!paste.trim() || saving} title="Saves this answer and opens the next prompt, already typed in">
+                    Save and ask next
+                  </Button>
+                </div>
               </div>
             ) : (
               <p className="p-5 text-sm text-slate-500">Select “Capture” on any prompt in the queue.</p>

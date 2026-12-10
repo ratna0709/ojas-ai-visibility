@@ -6,6 +6,7 @@ import { AlertTriangle, Lock, RotateCcw, Shuffle } from "lucide-react";
 import { Badge, Button, Card, CardHeader, inputCls } from "@/components/ui";
 import { classifyIntent, diversityReport } from "@/domain/prompts/engine";
 import { useStore } from "@/client/store";
+import { EcoPrompts } from "@/components/eco-prompts";
 import { INTENTS } from "@/domain/types";
 
 const INTENT_HELP: Record<string, string> = {
@@ -48,6 +49,8 @@ export default function PromptsPage() {
     setEdits({});
     await regeneratePrompts(run.id, v).finally(() => setBusy(false));
   }
+
+  if (version === "eco") return <EcoPrompts run={run} />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_300px]">

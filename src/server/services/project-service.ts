@@ -10,7 +10,8 @@ import { MANUAL_PLATFORMS, type Brand, type Platform, type Prompt, type Research
 import { config } from "@/server/config";
 import { enqueueRun } from "@/server/queue/job-queue";
 import { NotFound, store } from "@/server/storage";
-import { aiWording, newRunId, validateSetup, ValidationError } from "./run-service";
+import { cleanPalette, generateEcosystem, type Palette } from "@/domain/prompts/ecosystem";
+import { aiWording, ecoInput, newRunId, validateSetup, ValidationError } from "./run-service";
 
 export interface ProjectInput {
   name: string;
@@ -18,6 +19,10 @@ export interface ProjectInput {
   platforms: Platform[];
   brands: Brand[];
   topics: Topic[];
+  /** One keyword -> 25 template prompts (the recommended setup). */
+  keyword?: string;
+  /** Edited palette; omitted on create, a free AI drafts it. */
+  palette?: Palette;
   /** Own prompts; `id` only for ones already saved (keeps their trend line). */
   customPrompts?: (Omit<CustomPrompt, "id"> & { id?: string })[];
   attributes?: string[];
@@ -28,10 +33,10 @@ export interface ProjectInput {
 function check(input: ProjectInput) {
   if (!input.name?.trim()) throw new ValidationError("A project name is required");
   validateSetup({ platforms: input.platforms, brands: input.brands });
-  if (!input.topics?.length && !input.customPrompts?.length) throw new ValidationError("Add at least one topic or one own prompt");
+  if (!input.keyword?.trim() && !input.topics?.length && !input.customPrompts?.length) throw new ValidationError("Add a keyword or one own prompt");
   let slots;
   try {
-    slots = slotsFor(input.topics ?? []);
+    slots = input.keyword?.trim() ? new Array(25) : slotsFor(input.topics ?? []);
   } catch (e) {
     throw new ValidationError((e as Error).message);
   }
@@ -61,8 +66,21 @@ export async function requireProject(id: string) {
   return p;
 }
 
+/** Setup-shaped input for the ecosystem helpers. */
+const ecoFor = (p: { keyword?: string; market: string; brands: Brand[] }) =>
+  ecoInput({ name: "", keywords: [p.keyword ?? ""], attributes: [], market: p.market, platforms: [], brands: p.brands });
+
+/** The palette for a keyword project: an edited one if given, else one free AI call (generic if none). */
+async function paletteFor(input: { keyword?: string; market: string; brands: Brand[]; palette?: Palette }, current?: Palette) {
+  if (!input.keyword?.trim()) return undefined;
+  if (input.palette) return cleanPalette(input.palette, ecoFor(input), "edited");
+  if (current) return current;
+  return (await (await import("@/server/llm/palette")).draftPalette(ecoFor(input))).palette;
+}
+
 export async function createProject(input: ProjectInput) {
   check(input);
+  const palette = await paletteFor(input);
   const now = new Date();
   const schedule = input.schedule ?? "weekly";
   const project: Project = {
@@ -72,7 +90,10 @@ export async function createProject(input: ProjectInput) {
     market: input.market,
     platforms: input.platforms,
     brands: input.brands,
-    topics: input.topics ?? [],
+    topics: input.keyword?.trim() ? [] : input.topics ?? [],
+    keyword: input.keyword?.trim() || undefined,
+    palette,
+    ecoSeed: palette ? newSeed() : undefined,
     customPrompts: withIds(input.customPrompts),
     attributes: input.attributes ?? [],
     schedule,
@@ -87,6 +108,13 @@ export async function updateProject(id: string, patch: Partial<ProjectInput> & {
   const p = await requireProject(id);
   const next: Project = { ...p, ...patch, name: patch.name?.trim() || p.name, customPrompts: patch.customPrompts ? withIds(patch.customPrompts, p.customPrompts) : p.customPrompts };
   check(next);
+  // New keyword: draft a new palette; an edited palette replaces the stored one.
+  const keywordChanged = (patch.keyword?.trim() || undefined) !== p.keyword && patch.keyword !== undefined;
+  if (next.keyword) {
+    next.palette = await paletteFor({ ...next, palette: patch.palette }, keywordChanged ? undefined : p.palette);
+    if (keywordChanged || patch.palette) next.ecoSeed = newSeed();
+    next.topics = [];
+  }
   if (patch.schedule && patch.schedule !== p.schedule) next.nextCheckAt = nextDue(patch.schedule, new Date(p.lastCheckAt ?? Date.now()));
   return store.saveProject(next);
 }
@@ -121,10 +149,11 @@ export async function startCheck(projectId: string, trigger: "manual" | "schedul
   const seed = newSeed();
   // Scheduled checks run unattended, so platforms that need a person to paste answers are left out.
   const platforms = trigger === "schedule" ? p.platforms.filter((pl) => !MANUAL_PLATFORMS.includes(pl)) : p.platforms;
-  const keywords = [...new Set(p.topics.flatMap((t) => t.keywords.map((k) => k.trim()).filter(Boolean)))];
+  const keywords = p.keyword ? [p.keyword] : [...new Set(p.topics.flatMap((t) => t.keywords.map((k) => k.trim()).filter(Boolean)))];
   const setup: ResearchSetup = { name: p.name, keywords, attributes: p.attributes, market: p.market, platforms, brands: p.brands };
-  const drafts = fillSlots(slotsFor(p.topics), { seed, market: p.market, attributes: p.attributes, previous: p.lastPatterns });
-  const generated = p.wording === "ai" && drafts.length ? await aiWording(setup, drafts) : { prompts: drafts, note: undefined };
+  const eco = p.keyword && p.palette;
+  const drafts = eco ? generateEcosystem(ecoFor(p), p.palette!, p.ecoSeed ?? 1) : fillSlots(slotsFor(p.topics), { seed, market: p.market, attributes: p.attributes, previous: p.lastPatterns });
+  const generated = !eco && p.wording === "ai" && drafts.length ? await aiWording(setup, drafts) : { prompts: drafts, note: eco ? "Same 25 template prompts as every check of this project." : undefined };
   // Own prompts are asked word for word, after the generated ones.
   const worded = { ...generated, prompts: numberPrompts([...generated.prompts, ...customToPrompts(p.customPrompts ?? [], p.topics, p.brands)]) };
 
@@ -136,7 +165,8 @@ export async function startCheck(projectId: string, trigger: "manual" | "schedul
     prompts: worded.prompts,
     status: "collecting",
     isDemo: false,
-    templateVersion: p.wording === "ai" ? "v3" : "v2",
+    templateVersion: eco ? "eco" : p.wording === "ai" ? "v3" : "v2",
+    palette: eco ? p.palette : undefined,
     seed,
     promptNote: worded.note,
     geminiRepeats: config.geminiRepeats,

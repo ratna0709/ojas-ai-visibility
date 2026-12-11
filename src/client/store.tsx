@@ -101,12 +101,23 @@ export function useResponses(run: Run | undefined): Response[] {
     const hit = responseCache.get(key);
     if (hit) return setData(hit);
     let live = true;
-    api<Response[]>(`/api/runs/${key}/responses`).then((rs) => {
-      responseCache.set(key, rs);
-      if (live) setData(rs);
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Right after a check completes, a server instance can still return nothing:
+    // never cache an empty list, and ask again a few times before showing zeros.
+    const load = (tries: number) =>
+      api<Response[]>(`/api/runs/${key}/responses`)
+        .then((rs) => {
+          if (rs.length) responseCache.set(key, rs);
+          if (live) setData(rs);
+          if (!rs.length && tries > 0 && live) timer = setTimeout(() => load(tries - 1), 3000);
+        })
+        .catch(() => {
+          if (tries > 0 && live) timer = setTimeout(() => load(tries - 1), 3000);
+        });
+    load(4);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [key]);
   return data;

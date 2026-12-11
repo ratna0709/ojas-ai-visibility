@@ -5,7 +5,12 @@
       "ClaudeInChromeDomain(radar37.com)",
       "ClaudeInChromeDomain(app.aham37.com)",
       "ClaudeInChromeDomain(localhost:3123)",
-      "ClaudeInChromeDomain(localhost:3000)"
+      "ClaudeInChromeDomain(localhost:3000)",
+      "ClaudeInChromeDomain(prompt-radar.vercel.app)",
+      "ClaudeInChromeDomain(vercel.com)",
+      "ClaudeInChromeDomain(prompt-radar-psi.vercel.app)",
+      "ClaudeInChromeDomain(www.perplexity.ai)",
+      "ClaudeInChromeDomain(chatgpt.com)"
     ]
   }
 }

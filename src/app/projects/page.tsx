@@ -143,7 +143,7 @@ export default function ProjectsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="My projects"
+        title="My Projects"
         description="Each project tracks one brand in AI answers. Numbers are from the latest check; the small figure under each is the change since the check before."
         actions={<LinkButton href="/projects/new">New project</LinkButton>}
       />

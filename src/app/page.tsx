@@ -18,19 +18,19 @@ export default function Home() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Single checks"
-        description="See which sources AI platforms cite for each type of customer question, where your client is missing, and what to do first."
+        title="AI Visibility Checks"
+        description="Discover where AI platforms find your brand, which sources they trust, and where your competitors are getting visibility."
         actions={
           <LinkButton href="/research/new">
-            <PlusCircle className="h-4 w-4" /> New research
+            <PlusCircle className="h-4 w-4" /> New AI Check
           </LinkButton>
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          ["1", "Enter 5 keywords", "The intent ecosystem writes 25 natural prompts across 5 intents."],
-          ["2", "Collect from 6 AI platforms", "Gemini, AI Overview, AI Mode and Copilot run automatically; ChatGPT and Perplexity by one-click capture."],
+          ["1", "Enter one keyword", "Free AI writes 25 natural prompts for it, 5 per intent; rules check every one."],
+          ["2", "Collect from 5 AI platforms", "Gemini, gpt-oss and Google AI Overview run automatically; ChatGPT and Perplexity by paste or bulk import."],
           ["3", "Act on evidence", "Ranked opportunities with the exact answers and URLs behind each one."],
         ].map(([n, t, d]) => (
           <Card key={n} className="p-5">

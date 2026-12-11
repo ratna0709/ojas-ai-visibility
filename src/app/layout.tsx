@@ -8,7 +8,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Prompt Radar",
+  title: "OJAS · AI Visibility Intelligence",
   description: "Which sources AI platforms cite for every type of customer question, and what to do about it.",
 };
 

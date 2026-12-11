@@ -22,7 +22,7 @@ export default function AccuracyPage() {
   }, []);
   return (
     <div className="space-y-6">
-      <PageHeader title="Accuracy review" description="How often the tool reads an AI answer the way people do. Measured on real answers your team reviewed by hand; aim for about 100 reviewed answers." />
+      <PageHeader title="Accuracy & Validation" description="How often the tool reads an AI answer the way people do. Measured on real answers your team reviewed by hand; aim for about 100 reviewed answers." />
       {!data ? (
         <div className="h-40 animate-pulse rounded-xl bg-slate-100" />
       ) : (

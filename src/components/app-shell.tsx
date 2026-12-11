@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Target, FolderKanban, LayoutDashboard, LogOut, PlusCircle, Radar } from "lucide-react";
+import { BookOpen, Target, FolderKanban, LayoutDashboard, LogOut, PlusCircle } from "lucide-react";
+import { OjasMark } from "./ojas-logo";
 import { cx } from "./ui";
 
 const NAV = [
-  { href: "/projects", label: "My projects", icon: FolderKanban },
-  { href: "/", label: "Single checks", icon: LayoutDashboard },
-  { href: "/research/new", label: "New single check", icon: PlusCircle },
-  { href: "/accuracy", label: "Accuracy review", icon: Target },
-  { href: "/dictionary", label: "Website types", icon: BookOpen },
+  { href: "/projects", label: "My Projects", icon: FolderKanban },
+  { href: "/", label: "AI Visibility Checks", icon: LayoutDashboard },
+  { href: "/research/new", label: "New AI Check", icon: PlusCircle },
+  { href: "/accuracy", label: "Accuracy & Validation", icon: Target },
+  { href: "/dictionary", label: "Website Categories", icon: BookOpen },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -20,12 +21,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen lg:flex">
       <aside className="border-b border-slate-800 bg-slate-950 text-slate-300 lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:shrink-0 lg:border-b-0">
         <div className="flex items-center gap-2.5 px-5 py-4 lg:py-5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">
-            <Radar className="h-4.5 w-4.5" />
-          </span>
+          <OjasMark className="h-10 w-10 shrink-0 drop-shadow-[0_0_10px_rgba(129,140,248,0.55)]" />
           <div>
-            <div className="text-sm font-semibold text-white">Prompt Radar</div>
-            <div className="text-[11px] text-slate-400">AI source intelligence</div>
+            <div className="bg-gradient-to-r from-white via-indigo-100 to-sky-300 bg-clip-text text-lg font-bold tracking-[0.18em] text-transparent">OJAS</div>
+            <div className="text-[11px] text-slate-400">AI Visibility Intelligence</div>
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:pb-0">

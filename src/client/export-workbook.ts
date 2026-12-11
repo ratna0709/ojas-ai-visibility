@@ -7,7 +7,7 @@ import type { Response, Run } from "@/domain/types";
 export async function exportWorkbook(run: Run, rs: Response[], findings: string[]) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Prompt Radar";
+  wb.creator = "OJAS";
   const note = run.isDemo ? "DEMO DATA: illustrative, not real measurements" : "";
   const pm = new Map(run.prompts.map((p) => [p.id, p]));
 

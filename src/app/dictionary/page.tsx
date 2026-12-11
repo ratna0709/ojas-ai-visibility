@@ -30,7 +30,7 @@ export default function DictionaryPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Website types"
+        title="Website Categories"
         description="One shared list that says which type each website is. Known sites are tagged instantly; new ones go through URL rules, then the AI classifier. People only review what the AI is unsure about."
       />
 

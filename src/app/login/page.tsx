@@ -1,8 +1,8 @@
 "use client";
 
-import { Radar } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { OjasMark } from "@/components/ojas-logo";
 import { Button, Card, inputCls } from "@/components/ui";
 
 function LoginForm() {
@@ -28,10 +28,8 @@ function LoginForm() {
     <div className="grid min-h-[70vh] place-items-center">
       <Card className="w-full max-w-sm p-6">
         <div className="mb-5 flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">
-            <Radar className="h-4 w-4" />
-          </span>
-          <div className="font-semibold">Prompt Radar</div>
+          <OjasMark className="h-10 w-10" />
+          <div className="font-semibold tracking-[0.18em]">OJAS</div>
         </div>
         <form onSubmit={submit} className="space-y-3">
           <label className="block text-sm font-medium text-slate-700">

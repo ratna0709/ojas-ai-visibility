@@ -199,8 +199,8 @@ function start(job: Job, run: Run) {
         }
         return;
       }
-      // Asked too fast (429): wait a full minute for the per-minute limit to clear, up to 5 times.
-      const tooFast = err instanceof ProviderRejected && err.status === 429 && (job.rateWaits ?? 0) < 5;
+      // Asked too fast (429) or provider busy (503): wait a full minute, then retry, up to 5 times.
+      const tooFast = err instanceof ProviderRejected && (err.status === 429 || err.status === 503) && (job.rateWaits ?? 0) < 5;
       if (tooFast) job.rateWaits = (job.rateWaits ?? 0) + 1;
       else job.attempts++;
       // Bad key, unknown model or bad request: retrying cannot help.

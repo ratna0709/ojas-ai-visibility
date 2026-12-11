@@ -12,13 +12,8 @@ const STEPS = [
   { slug: "run", label: "Collect" },
   { slug: "results", label: "Results" },
   { slug: "opportunities", label: "Opportunities" },
-  { slug: "patterns", label: "Patterns" },
-  { slug: "execution", label: "Execution" },
-  { slug: "projection", label: "Projection" },
-  { slug: "tracker", label: "Tracker" },
+  { slug: "execution", label: "Action plan" },
   { slug: "summary", label: "Summary" },
-  { slug: "compare", label: "Compare" },
-  { slug: "review", label: "Review" },
 ];
 
 export function RunNav({ run }: { run: Run }) {

@@ -53,6 +53,28 @@ export default function ResultsPage() {
     setTrackedNow((t) => [...t, name]);
   }
   const ans = answered(rs);
+  const insights = useMemo(() => {
+    const out: string[] = [];
+    if (!ans.length) return out;
+    const meRate = brands.find((b) => b.isClient);
+    const rivals = brands.filter((b) => !b.isClient).sort((a, b) => b.mentionRate - a.mentionRate);
+    const lead = rivals[0];
+    out.push(
+      meRate && meRate.mentions
+        ? `${client.name} is named in ${pct(meRate.mentionRate)} of answers (${meRate.mentions} of ${ans.length}).`
+        : `${client.name} is not named in any of the ${ans.length} AI answers yet.`,
+    );
+    if (lead && lead.mentions) out.push(`${lead.name} leads the competitors, named in ${pct(lead.mentionRate)} of answers.`);
+    const top = channels.filter((c) => c.citations).sort((a, b) => b.citations - a.citations);
+    if (top.length) out.push(`AI's sources come mostly from ${top.slice(0, 3).map((c) => `${c.channel.toLowerCase()} (${pct(c.share)})`).join(", ")}.`);
+    const social = channels.filter((c) => ["Instagram", "YouTube", "Reddit", "Pinterest", "Quora", "Facebook"].includes(c.channel) && c.citations);
+    if (social.length) out.push(`Social and video show up too: ${social.map((c) => `${c.channel} ${c.citations}`).join(", ")} citations.`);
+    if (domains[0]) out.push(`Most cited website: ${domains[0].domain} (${domains[0].count} citations).`);
+    const gap = pages.find((p) => p.gap);
+    if (gap) out.push(`First page to get onto: ${gap.title.length > 70 ? gap.domain : gap.title} (${gap.domain}), which features ${gap.competitors.join(", ")} but not ${client.name}.`);
+    if (untracked[0]) out.push(`${untracked[0].name} is named in ${untracked[0].answers} answers but isn't tracked: consider adding it as a competitor.`);
+    return out;
+  }, [ans.length, brands, channels, domains, pages, untracked, client.name]); // eslint-disable-line react-hooks/exhaustive-deps
   const noAio = all.filter((r) => !r.aioPresent).length;
   const me = brands.find((b) => b.isClient)!;
 
@@ -104,7 +126,19 @@ export default function ResultsPage() {
       )}
 
       <Card>
-        <CardHeader title="Citations by channel" subtitle="Instagram, YouTube, Reddit, AI listicles and more: where the AI's sources sit, and how often your brand is on those pages." />
+        <CardHeader title="Key insights" subtitle="What this check found, in plain words." />
+        <ul className="space-y-2.5 px-5 py-4 text-sm text-slate-800">
+          {insights.map((t, i) => (
+            <li key={i} className="flex gap-2.5">
+              <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-indigo-50 text-[11px] font-semibold text-indigo-700">{i + 1}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card>
+        <CardHeader title="Citations by channel" subtitle="Where the AI's sources sit: Instagram, YouTube, Reddit, AI listicles, marketplaces and more." />
         <div className="overflow-x-auto p-5">
           <table className="w-full text-sm">
             <thead>
@@ -119,7 +153,7 @@ export default function ResultsPage() {
               </tr>
             </thead>
             <tbody>
-              {channels.map((c) => (
+              {channels.filter((c) => c.citations > 0).map((c) => (
                 <tr key={c.channel} className={cx("border-t border-slate-100 align-top", c.citations ? "" : "text-slate-400")}>
                   <td className="py-2 pr-3">
                     <div className="font-medium">{c.channel}</div>
@@ -143,9 +177,19 @@ export default function ResultsPage() {
               ))}
             </tbody>
           </table>
+          {channels.some((c) => !c.citations) && (
+            <p className="pt-3 text-xs text-slate-500">Not cited in this check: {channels.filter((c) => !c.citations).map((c) => c.channel).join(", ")}.</p>
+          )}
         </div>
       </Card>
 
+      <details className="group rounded-xl border border-slate-200 bg-white shadow-sm">
+        <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-indigo-700 hover:bg-slate-50">
+          <span className="group-open:hidden">Show detailed analysis</span>
+          <span className="hidden group-open:inline">Hide detailed analysis</span>
+          <span className="ml-2 text-xs font-normal text-slate-500">by intent, brand scorecard, every cited page</span>
+        </summary>
+        <div className="space-y-6 border-t border-slate-100 p-4">
       <Card>
         <CardHeader title="Where AI's citations go, by intent" subtitle="Citation Share per row (sums to 100%). n = citations in that row." />
         <div className="overflow-x-auto p-5">
@@ -368,6 +412,8 @@ export default function ResultsPage() {
           </div>
         )}
       </Card>
+      </div>
+      </details>
 
       <Card>
         <CardHeader title="Top cited websites" subtitle="The exact domains to target." />

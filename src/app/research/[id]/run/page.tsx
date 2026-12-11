@@ -312,6 +312,18 @@ export default function RunPage() {
               <RotateCcw className="h-4 w-4" /> Retry failed
             </Button>
           )}
+          {!allDone && auto.every(autoDone) && (
+            <Button
+              variant="secondary"
+              title="Analyse with the answers collected so far; paste-in prompts without an answer are left out"
+              onClick={async () => {
+                await updateRun(run.id, { status: "complete" });
+                router.push(`/research/${run.id}/results`);
+              }}
+            >
+              Skip remaining paste-ins and analyse
+            </Button>
+          )}
           <Button
             disabled={!allDone}
             onClick={async () => {

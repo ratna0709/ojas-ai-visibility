@@ -8,10 +8,10 @@ import { cx } from "./ui";
 
 const NAV = [
   { href: "/projects", label: "My Projects", icon: FolderKanban },
-  { href: "/", label: "AI Visibility Checks", icon: LayoutDashboard },
-  { href: "/research/new", label: "New AI Check", icon: PlusCircle },
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/research/new", label: "Overview & Audit", icon: PlusCircle },
   { href: "/accuracy", label: "Accuracy & Validation", icon: Target },
-  { href: "/dictionary", label: "Website Categories", icon: BookOpen },
+  { href: "/dictionary", label: "Glossary", icon: BookOpen },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

@@ -111,7 +111,7 @@ export default function NewResearch() {
     <form onSubmit={submit} className="space-y-6">
       <PageHeader
         eyebrow="Step 1 of 5"
-        title="New AI Check"
+        title="Overview & Audit"
         description="One keyword gives 25 non-branded prompts, 5 per intent, from the fixed template. A free AI drafts the keyword's modifiers once; rules build and check every prompt. The client brand never appears in a prompt; competitors appear only in one comparison prompt."
         actions={
           <Button type="button" variant="secondary" onClick={fillDemo}>

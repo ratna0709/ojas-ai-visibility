@@ -18,11 +18,11 @@ export default function Home() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="AI Visibility Checks"
+        title="Dashboard"
         description="Discover where AI platforms find your brand, which sources they trust, and where your competitors are getting visibility."
         actions={
           <LinkButton href="/research/new">
-            <PlusCircle className="h-4 w-4" /> New AI Check
+            <PlusCircle className="h-4 w-4" /> New Overview & Audit
           </LinkButton>
         }
       />

@@ -71,7 +71,7 @@ export default function SummaryPage() {
           <CardHeader title="Method and limits" />
           <ul className="list-disc space-y-1.5 py-4 pr-5 pl-9 text-sm text-slate-600">
             <li>25 intent-based prompts, {run.setup.platforms.length} platforms, market {run.setup.market}.</li>
-            <li>Gemini runs 3 times per prompt; other platforms once.</li>
+            <li>{(run.geminiRepeats ?? 1) > 1 ? `Gemini runs ${run.geminiRepeats} times per prompt; other platforms once.` : "Each platform answers every prompt once."}</li>
             <li>A citation shows where AI looked, not proof that a placement causes recommendations.</li>
             <li>Results are directional; Strong signals agree across most platforms.</li>
             {run.isDemo && <li className="font-medium text-amber-700">This run uses illustrative demo data.</li>}

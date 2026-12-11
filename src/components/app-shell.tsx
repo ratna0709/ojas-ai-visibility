@@ -55,9 +55,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <LogOut className="h-3.5 w-3.5" /> Sign out
           </button>
-          Team Hactiv8 · Prototype
-          <br />
-          Free tiers only (₹0)
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-8">

@@ -42,7 +42,7 @@ export const BRIEFS = {
 /** One line per step of a research run, shown under the step bar. */
 export const STEP_BRIEFS: Record<string, string> = {
   prompts: "25 non-branded prompts from one keyword, 5 per intent. Check the QA columns, edit if needed, then approve.",
-  run: "Answers are collected automatically for API platforms; for ChatGPT and Perplexity, click Ask, then paste the answer back.",
+  run: "Gemini and gpt-oss answer automatically. For ChatGPT and Perplexity, ask in batches and import the answers.",
   results: "Who is named and cited in the answers, with 95% ranges.",
   opportunities: "Sources and pages that cite competitors but not the client: where to get listed or write.",
   patterns: "What the cited pages have in common (lists, prices, FAQs, freshness): a brief for new content.",
@@ -50,6 +50,6 @@ export const STEP_BRIEFS: Record<string, string> = {
   projection: "What the score could reach if the chosen tasks land. The conversion rate is an assumption you set.",
   tracker: "Progress on the tasks, next to the measured score.",
   summary: "Key findings in plain words, checked against the numbers.",
-  compare: "Free versus paid-style platforms side by side: do they agree on who is visible?",
+  compare: "Two platforms side by side: do they agree on who is visible?",
   review: "People mark answers right or wrong, which measures how accurate the tool is.",
 };

@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardPaste, Copy, ExternalLink, Loader2, Play, RotateCcw, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardPaste, Copy, ExternalLink, Loader2, Play, RotateCcw } from "lucide-react";
 import { BulkCapture } from "@/components/bulk-capture";
 import { Badge, Button, Card, CardHeader, cx } from "@/components/ui";
 import { domainOf, parseCitations } from "@/domain/classification/classify";
@@ -123,7 +123,7 @@ export default function RunPage() {
           <div>
             <div className="text-sm font-semibold">Ready to collect</div>
             <p className="text-sm text-slate-600">
-              Automatic platforms run as jobs on the shared server queue, within each provider limit. Capture ChatGPT and Perplexity while they run. You can close this tab.
+              Automatic platforms answer by themselves. Keep this page open while they run, and add ChatGPT answers meanwhile.
             </p>
           </div>
           <Button onClick={startCollection}>
@@ -138,13 +138,6 @@ export default function RunPage() {
         </p>
       )}
 
-      {running && prog && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <Users className="h-3.5 w-3.5" />
-          Shared queue: {prog.queue.activeRuns} run{prog.queue.activeRuns === 1 ? "" : "s"} collecting, {prog.queue.runningForRun} of your jobs running now. Runs take turns job by job, so
-          nobody waits for another run to finish.
-        </p>
-      )}
       {prog?.queue.waitingForQuota ? (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {prog.queue.waitingForQuota} requests are waiting for the free quota to reset

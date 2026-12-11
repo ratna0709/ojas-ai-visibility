@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui";
-import { exportSheet, parseBulk } from "@/domain/capture/bulk";
+import { batchMessage, exportSheet, parseBulk } from "@/domain/capture/bulk";
+
+/** Prompts per message: more makes the assistant shorten or cut off its reply. */
+const BATCH = 5;
 import type { Platform, Run } from "@/domain/types";
 
 /**
@@ -14,6 +17,11 @@ import type { Platform, Run } from "@/domain/types";
 export function BulkCapture({ run, platforms, onSaved }: { run: Run; platforms: Platform[]; onSaved: () => void }) {
   const [platform, setPlatform] = useState<Platform>(platforms[0]);
   const [text, setText] = useState("");
+  const batches = Array.from({ length: Math.ceil(run.prompts.length / BATCH) }, (_, i) => run.prompts.slice(i * BATCH, i * BATCH + BATCH));
+  const batchUrl = (b: Run["prompts"]) => {
+    const msg = encodeURIComponent(batchMessage(b, run.setup.market));
+    return platform === "ChatGPT" ? `https://chatgpt.com/?hints=search&q=${msg}` : `https://www.perplexity.ai/search?q=${msg}`;
+  };
   // A large file (ChatGPT's export) is kept out of the text box and read in the browser.
   const [file, setFile] = useState<{ name: string; content: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,11 +87,36 @@ export function BulkCapture({ run, platforms, onSaved }: { run: Run; platforms: 
             Copy all prompts
           </Button>
         </div>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-600">
-          <li>Export the sheet. Ask each prompt in {platform} (new chat, web search on).</li>
-          <li>Copy each answer with {platform}&apos;s copy button, so sources and links come along, and paste it under its ANSWER line.</li>
-          <li>Import the sheet below. {platform === "ChatGPT" && "Or import ChatGPT's own export: Settings → Data controls → Export data, then upload conversations.json from the emailed zip."}</li>
-        </ol>
+        <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-4">
+          <p className="text-sm font-semibold text-slate-900">Fast way: {batches.length} messages instead of {run.prompts.length} chats</p>
+          <p className="mt-1 text-xs text-slate-600">
+            Each button opens {platform} with {BATCH} prompts already typed in (web search on). Press Enter, wait for the full reply, copy it with the copy button, and paste it below. Paste all
+            replies one after another, then import once.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {batches.map((b, i) => (
+              <a
+                key={i}
+                href={batchUrl(b)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-8 items-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
+              >
+                Ask batch {i + 1} of {batches.length}
+              </a>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            One chat answering {BATCH} questions can word things a little differently from {BATCH} separate chats. For the most exact numbers, ask prompts one by one in the queue below.
+          </p>
+        </div>
+        <details className="text-sm text-slate-600">
+          <summary className="cursor-pointer">Other ways: prompt sheet{platform === "ChatGPT" ? " or ChatGPT data export" : ""}</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>Export the sheet, ask each prompt in {platform}, and paste each answer (with its copy button) under its ANSWER line.</li>
+            {platform === "ChatGPT" && <li>Or upload ChatGPT&apos;s own export: Settings → Data controls → Export data, then conversations.json from the emailed zip.</li>}
+          </ol>
+        </details>
         <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50">
             <Upload className="h-4 w-4" /> Choose file (.txt or conversations.json)
@@ -91,7 +124,7 @@ export function BulkCapture({ run, platforms, onSaved }: { run: Run; platforms: 
           </label>
           <span className="text-xs text-slate-500">{file ? `Loaded ${file.name}` : "or paste the filled sheet below"}</span>
         </div>
-        <textarea aria-label="Bulk answers" className="h-40 w-full rounded-lg border border-slate-300 p-3 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder="=== INF-01 ===&#10;PROMPT: …&#10;ANSWER:&#10;…" />
+        <textarea aria-label="Bulk answers" className="h-40 w-full rounded-lg border border-slate-300 p-3 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste each reply here, one after another (=== eco-INF-01 === …)" />
         <Button onClick={importAll} disabled={(!text.trim() && !file) || busy}>
           {busy ? "Importing…" : `Import ${platform} answers`}
         </Button>

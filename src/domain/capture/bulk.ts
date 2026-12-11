@@ -28,20 +28,39 @@ export function exportSheet(prompts: Prompt[], platform: string, runName: string
   return [...head, ...body].join("\n");
 }
 
+/**
+ * One message for a chat assistant holding several prompts: it is asked to search the web,
+ * answer each prompt on its own, and reply in the sheet format, so the reply imports as is.
+ */
+export function batchMessage(prompts: Prompt[], market: string): string {
+  return [
+    `Answer each of the ${prompts.length} questions below separately, as if each were asked in a new chat by a shopper in ${market}. Search the web for each one.`,
+    "Reply in exactly this format for every question, keeping the === lines unchanged:",
+    "=== <id> ===",
+    "<your full answer, naming any brands, shops or websites you would recommend>",
+    "Sources:",
+    "<one full https:// link per line for every source you used>",
+    "",
+    ...prompts.map((p) => `=== ${p.id} ===\n${p.text}`),
+  ].join("\n");
+}
+
 /** Reads a filled-in sheet. Empty or untouched answers are skipped. */
 export function parseSheet(text: string, prompts: Prompt[]): BulkAnswer[] {
   const ids = new Set(prompts.map((p) => p.id));
-  const parts = text.split(/^===\s*(.+?)\s*===\s*$/m);
-  const out: BulkAnswer[] = [];
+  // Markers may come back bolded, as headings or escaped (**=== id ===**, ### === id ===, \=== id ===).
+  const parts = text.split(/^[#*>\\\s]*===\s*(.+?)\s*===[*\s]*$/m);
+  const best = new Map<string, string>();
   for (let i = 1; i < parts.length; i += 2) {
-    const id = parts[i].trim();
+    const id = parts[i].replace(/[*`]/g, "").trim();
     if (!ids.has(id)) continue;
     const block = parts[i + 1] ?? "";
     const after = block.split(/^ANSWER:\s*$/m)[1] ?? block.replace(/^PROMPT:.*$/m, "");
     const answer = after.replace(ANSWER_HINT, "").trim();
-    if (answer) out.push({ promptId: id, text: answer });
+    // A prompt can appear twice (e.g. ChatGPT repeats a marker); keep the fuller answer.
+    if (answer && answer.length > (best.get(id)?.length ?? 0)) best.set(id, answer);
   }
-  return out;
+  return [...best].map(([promptId, text]) => ({ promptId, text }));
 }
 
 // ---------- ChatGPT data export (conversations.json) ----------

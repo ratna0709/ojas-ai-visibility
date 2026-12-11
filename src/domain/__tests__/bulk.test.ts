@@ -36,3 +36,12 @@ test("ChatGPT export: user message matched by wording, reply and cited links tak
   assert.equal(answers[0].promptId, "INF-01");
   assert.deepEqual(parseCitations(answers[0].text), ["https://en.wikipedia.org/wiki/Georgette"]);
 });
+
+test("a batch reply from ChatGPT imports: bolded markers, answers and source links", async () => {
+  const { batchMessage } = await import("../capture/bulk");
+  assert.match(batchMessage(PROMPTS, "India-EN"), /=== INF-02 ===\nHow to drape/);
+  const reply = "**=== INF-01 ===**\nA light fabric saree. Try Nalli.\nSources:\nhttps://www.nalli.com/georgette?utm_source=chatgpt.com\n\n### === INF-02 ===\nPleat it neatly.\nSources:\nhttps://www.vogue.in/drape";
+  const { answers } = parseBulk(reply, PROMPTS);
+  assert.deepEqual(answers.map((a) => a.promptId), ["INF-01", "INF-02"]);
+  assert.deepEqual(parseCitations(answers[0].text), ["https://www.nalli.com/georgette"]);
+});

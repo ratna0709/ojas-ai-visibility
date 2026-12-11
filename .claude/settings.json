@@ -10,7 +10,8 @@
       "ClaudeInChromeDomain(vercel.com)",
       "ClaudeInChromeDomain(prompt-radar-psi.vercel.app)",
       "ClaudeInChromeDomain(www.perplexity.ai)",
-      "ClaudeInChromeDomain(chatgpt.com)"
+      "ClaudeInChromeDomain(chatgpt.com)",
+      "mcp__claude-in-chrome__tabs_create_mcp"
     ]
   }
 }

@@ -34,7 +34,7 @@ export const POST = (req: Request, { params }: IdCtx) =>
         citations += r.citations.length;
         await storeResponse(id, r);
       }
-      return { saved: answers.length, citations, format, missing: run.prompts.length - answers.length };
+      return { saved: answers.length, citations, format, missing: Math.max(0, run.prompts.length - new Set(answers.map((a) => a.promptId)).size) };
     }
     if (body.demo) {
       const have = await store.responseIds(id);

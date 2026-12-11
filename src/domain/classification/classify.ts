@@ -116,8 +116,16 @@ export function parseCitations(text: string): string[] {
   return [...urls];
 }
 
+/** Trailing punctuation and tracking tags (utm_*, e.g. ?utm_source=chatgpt.com) are removed. */
 function clean(u: string) {
-  return u.replace(/[.,;:]+$/, "");
+  const url = u.replace(/[.,;:]+$/, "");
+  try {
+    const x = new URL(url);
+    for (const k of [...x.searchParams.keys()]) if (/^utm_/i.test(k)) x.searchParams.delete(k);
+    return x.toString().replace(/\?$/, "");
+  } catch {
+    return url;
+  }
 }
 
 export function domainOf(url: string) {

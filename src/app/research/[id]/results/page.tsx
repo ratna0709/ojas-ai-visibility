@@ -10,6 +10,7 @@ import { brandMetrics } from "@/domain/analytics/brand-metrics";
 import { citedPages } from "@/domain/analytics/cited-pages";
 import { untrackedBrands } from "@/domain/analytics/untracked-brands";
 import { reliable, type Rate } from "@/domain/analytics/stats";
+import { PLATFORM_INFO } from "@/domain/platforms";
 import { SOURCE_TYPES, type Platform } from "@/domain/types";
 
 export default function ResultsPage() {
@@ -81,6 +82,24 @@ export default function ResultsPage() {
         <Stat label={`${client.name} mention rate`} value={pct(me.mentionRate)} hint={`${me.mentions} of ${ans.length} answers name the client`} />
         <Stat label={`${client.name} citation rate`} value={pct(me.citationRate)} hint={`${me.cites} answers cite ${client.domain}`} />
       </div>
+
+      {ans.length > 0 && stats.totalCitations === 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>Why 0 citations:</strong>{" "}
+          {(() => {
+            const shown = [...new Set(ans.map((r) => r.platform))];
+            const noWeb = shown.filter((pl) => !PLATFORM_INFO[pl]?.web);
+            const pasted = shown.filter((pl) => PLATFORM_INFO[pl]?.web);
+            return [
+              noWeb.length ? `${noWeb.join(" and ")} answer${noWeb.length === 1 ? "s" : ""} from the model without web search, so ${noWeb.length === 1 ? "it gives" : "they give"} no sources.` : "",
+              pasted.length ? `${pasted.join(" and ")} answers were saved without their links: copy each answer with the platform's copy button, or use Bulk capture.` : "",
+              "Sources come from Google AI Overview and from ChatGPT or Perplexity answers pasted with their links.",
+            ]
+              .filter(Boolean)
+              .join(" ");
+          })()}
+        </p>
+      )}
 
       <Card>
         <CardHeader title="Where AI's citations go, by intent" subtitle="Citation Share per row (sums to 100%). n = citations in that row." />

@@ -1,3 +1,4 @@
+import { parseBulk } from "@/domain/capture/bulk";
 import { responseFromPaste } from "@/domain/capture/response-builder";
 import { generateResponse } from "@/domain/demo/demo-source";
 import { MANUAL_PLATFORMS, type Platform } from "@/domain/types";
@@ -16,8 +17,25 @@ export const dynamic = "force-dynamic";
 export const POST = (req: Request, { params }: IdCtx) =>
   handle(async () => {
     const { id } = await params;
-    const body = (await req.json()) as { platform?: Platform; promptId?: string; text?: string; demo?: boolean };
+    const body = (await req.json()) as { platform?: Platform; promptId?: string; text?: string; demo?: boolean; bulk?: string; answers?: { promptId: string; text: string }[] };
     const run = await requireRun(id);
+    // Bulk import: a filled-in export sheet, or ChatGPT's conversations.json.
+    // The browser parses big files (ChatGPT's export) and sends only the matched answers.
+    if (body.bulk !== undefined || body.answers) {
+      if (!body.platform || !MANUAL_PLATFORMS.includes(body.platform)) throw new ValidationError("Choose ChatGPT or Perplexity for the import");
+      const parsed = body.answers ? { answers: body.answers, format: "answers" } : parseBulk(body.bulk ?? "", run.prompts);
+      const answers = parsed.answers.filter((a) => run.prompts.some((p) => p.id === a.promptId) && a.text?.trim());
+      const format = parsed.format;
+      if (!answers.length) throw new ValidationError("No answers found: keep the === lines and paste each answer under ANSWER:");
+      let citations = 0;
+      for (const a of answers) {
+        const prompt = run.prompts.find((p) => p.id === a.promptId)!;
+        const r = responseFromPaste(run, prompt, body.platform, a.text);
+        citations += r.citations.length;
+        await storeResponse(id, r);
+      }
+      return { saved: answers.length, citations, format, missing: run.prompts.length - answers.length };
+    }
     if (body.demo) {
       const have = await store.responseIds(id);
       const fill = run.setup.platforms

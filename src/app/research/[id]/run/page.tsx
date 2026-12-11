@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardPaste, Copy, ExternalLink, Loader2, Play, RotateCcw, Users } from "lucide-react";
+import { BulkCapture } from "@/components/bulk-capture";
 import { Badge, Button, Card, CardHeader, cx } from "@/components/ui";
 import { domainOf, parseCitations } from "@/domain/classification/classify";
 import { useStore } from "@/client/store";
@@ -209,6 +210,8 @@ export default function RunPage() {
         })}
       </div>
 
+      {!done && run.status !== "draft" && manual.length > 0 && <BulkCapture run={run} platforms={manual} onSaved={load} />}
+
       {!done && run.status !== "draft" && manual.length > 0 && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
@@ -216,9 +219,11 @@ export default function RunPage() {
               title="Manual capture queue"
               subtitle="Copy the prompt, run it in a fresh chat with web search on, then capture the answer."
               action={
-                <Button variant="secondary" onClick={fillDemoCaptures}>
-                  Use demo answers
-                </Button>
+                run.isDemo ? (
+                  <Button variant="secondary" onClick={fillDemoCaptures}>
+                    Use demo answers
+                  </Button>
+                ) : undefined
               }
             />
             <ul className="max-h-[480px] divide-y divide-slate-100 overflow-y-auto">

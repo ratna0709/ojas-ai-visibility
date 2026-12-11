@@ -45,3 +45,22 @@ test("a batch reply from ChatGPT imports: bolded markers, answers and source lin
   assert.deepEqual(answers.map((a) => a.promptId), ["INF-01", "INF-02"]);
   assert.deepEqual(parseCitations(answers[0].text), ["https://www.nalli.com/georgette"]);
 });
+
+test("citations are split by channel: Instagram, YouTube, Reddit, listicles", async () => {
+  const { channelOf } = await import("../analytics/channels");
+  const c = (url: string, sourceType = "Other", title = "") => ({ url, domain: new URL(url).hostname, title, sourceType }) as never;
+  assert.equal(channelOf(c("https://www.instagram.com/p/abc/", "Social")), "Instagram");
+  assert.equal(channelOf(c("https://youtu.be/xyz", "Video")), "YouTube");
+  assert.equal(channelOf(c("https://www.reddit.com/r/india/comments/1", "UGC / Forum")), "Reddit");
+  assert.equal(channelOf(c("https://www.vogue.in/fashion/10-best-saree-brands", "Editorial / Publisher")), "AI listicles");
+  assert.equal(channelOf(c("https://blog.example.com/guide", "Other", "Top 15 saree brands in India")), "AI listicles");
+  assert.equal(channelOf(c("https://www.myntra.com/sarees", "Marketplace")), "Marketplaces");
+  assert.equal(channelOf(c("https://nalli.com/", "Competitor site")), "Competitor sites");
+});
+
+test("escaped and repeated markers still import once each", () => {
+  const raw = "=== INF-01 ===\nfirst\n\\=== INF-02 ===\nshort\n=== INF-02 ===\nthe longer answer";
+  const { answers } = parseBulk(raw, PROMPTS);
+  assert.deepEqual(answers.map((a) => a.promptId).sort(), ["INF-01", "INF-02"]);
+  assert.equal(answers.find((a) => a.promptId === "INF-02")?.text, "the longer answer");
+});

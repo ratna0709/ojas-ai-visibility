@@ -8,6 +8,7 @@ import { answered, brandRates, heatmap, inSlice, sourceStats, topDomains } from 
 import { useResponses, useStore } from "@/client/store";
 import { brandMetrics } from "@/domain/analytics/brand-metrics";
 import { citedPages } from "@/domain/analytics/cited-pages";
+import { CHANNEL_HINT, channelStats } from "@/domain/analytics/channels";
 import { untrackedBrands } from "@/domain/analytics/untracked-brands";
 import { reliable, type Rate } from "@/domain/analytics/stats";
 import { PLATFORM_INFO } from "@/domain/platforms";
@@ -25,6 +26,7 @@ export default function ResultsPage() {
 
   const pm = useMemo(() => new Map(run.prompts.map((p) => [p.id, p])), [run.prompts]);
   const rs = useMemo(() => all.filter((r) => inSlice(r, pm, { platform: platform || undefined })), [all, pm, platform]);
+  const channels = useMemo(() => channelStats(rs), [rs]);
   const stats = useMemo(() => sourceStats(rs), [rs]);
   const hm = useMemo(() => heatmap(all, run.prompts, platform || undefined), [all, run.prompts, platform]);
   const cols = SOURCE_TYPES.filter((t) => hm.some((row) => row.cells[t] > 0));
@@ -100,6 +102,49 @@ export default function ResultsPage() {
           })()}
         </p>
       )}
+
+      <Card>
+        <CardHeader title="Citations by channel" subtitle="Instagram, YouTube, Reddit, AI listicles and more: where the AI's sources sit, and how often your brand is on those pages." />
+        <div className="overflow-x-auto p-5">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs font-medium text-slate-500">
+                <th className="py-2 pr-3">Channel</th>
+                <th className="py-2 pr-3 text-right">Citations</th>
+                <th className="py-2 pr-3 text-right">Share</th>
+                <th className="py-2 pr-3 text-right">Answers</th>
+                <th className="py-2 pr-3 text-right">Your brand on page</th>
+                <th className="py-2 pr-3">Platforms</th>
+                <th className="py-2">Example links</th>
+              </tr>
+            </thead>
+            <tbody>
+              {channels.map((c) => (
+                <tr key={c.channel} className={cx("border-t border-slate-100 align-top", c.citations ? "" : "text-slate-400")}>
+                  <td className="py-2 pr-3">
+                    <div className="font-medium">{c.channel}</div>
+                    <div className="text-xs text-slate-500">{CHANNEL_HINT[c.channel]}</div>
+                  </td>
+                  <td className="tabular py-2 pr-3 text-right">{c.citations}</td>
+                  <td className="tabular py-2 pr-3 text-right">{c.citations ? pct(c.share) : "–"}</td>
+                  <td className="tabular py-2 pr-3 text-right">{c.answers}</td>
+                  <td className="tabular py-2 pr-3 text-right">{c.citations ? c.clientOnPage : "–"}</td>
+                  <td className="py-2 pr-3 text-xs">{c.platforms.join(", ") || "–"}</td>
+                  <td className="py-2 text-xs">
+                    {c.examples.length
+                      ? c.examples.map((e) => (
+                          <a key={e.url} href={e.url} target="_blank" rel="noreferrer" className="block max-w-xs truncate text-indigo-600 hover:underline" title={e.url}>
+                            {e.title}
+                          </a>
+                        ))
+                      : "Not cited in this check"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       <Card>
         <CardHeader title="Where AI's citations go, by intent" subtitle="Citation Share per row (sums to 100%). n = citations in that row." />

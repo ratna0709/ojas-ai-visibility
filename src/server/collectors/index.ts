@@ -84,21 +84,33 @@ const gemini: Collector = {
   },
 };
 
-/** OpenAI's open-weight model on Groq's free tier (OpenAI-compatible API). Model only: no web search, no sources. */
+/** OpenAI's open-weight model on Groq's free tier (OpenAI-compatible API). Web search only when GROQ_SEARCH=on. */
 const gptOss: Collector = {
   concurrency: 2,
   // Long answers hit Groq's free tokens-per-minute limit well before its request limit.
   perMinute: Number(process.env.GROQ_RPM ?? 3),
   async collect(run, prompt, platform, rep) {
     await spend("groq");
+    const searched = process.env.GROQ_SEARCH === "on";
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-      body: JSON.stringify({ model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b", messages: [{ role: "user", content: prompt.text }], max_completion_tokens: 1500 }),
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b",
+        messages: [{ role: "user", content: prompt.text }],
+        max_completion_tokens: 1500,
+        ...(searched ? { tools: [{ type: "browser_search" }], tool_choice: "required" } : {}),
+      }),
     });
     if (!res.ok) await refused("groq", "Groq", res);
     const j = await res.json();
-    return responseFromAnswer(run, prompt, platform, rep, String(j.choices?.[0]?.message?.content ?? ""), [], "api");
+    const msg = j.choices?.[0]?.message ?? {};
+    const text = String(msg.content ?? "");
+    // Sources: the pages the search tool opened, plus any links written in the answer.
+    const urls: { url: string; title?: string }[] = [];
+    for (const t of msg.executed_tools ?? []) for (const r of t?.search_results?.results ?? []) if (r?.url) urls.push({ url: r.url, title: r.title });
+    if (searched) for (const m of text.matchAll(/https?:\/\/[^\s)\]>"'】]+/g)) urls.push({ url: m[0].replace(/[.,;]+$/, "") });
+    return responseFromAnswer(run, prompt, platform, rep, text, urls, "api");
   },
 };
 

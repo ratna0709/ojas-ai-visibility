@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authConfig, COOKIE, validSession } from "@/server/auth/session";
 
 // The cron route checks its own secret.
-const OPEN = ["/login", "/api/auth", "/api/cron"];
+const OPEN = ["/login", "/api/auth", "/api/cron", "/ojas-logo.png", "/ojas-mark.png"];
 
 export async function middleware(req: NextRequest) {
   const auth = authConfig();

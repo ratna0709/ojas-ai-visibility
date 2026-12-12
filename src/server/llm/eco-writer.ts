@@ -19,7 +19,7 @@ Rules:
 - Never combine details that do not go together (e.g. a fabric with an unrelated use).
 - 6 to 20 words. Include "${input.keyword}" or a natural form of it.
 - Informational, Comparative and Instructional prompts are questions ending with "?". Commercial and Transactional prompts may be short search-style phrases.
-- No brand names${input.excluded.length ? `; never mention ${input.excluded.join(", ")}` : ""}.${input.competitors.length ? ` Only CMP-04 names competitors: use ${input.competitors.slice(0, 2).join(" and ")}.` : " CMP-04 asks how brands compare, without names."}
+- No brand names${input.excluded.length ? `; never mention ${input.excluded.join(", ")}` : ""}.${input.competitors.length ? ` Only CMP-04 names brands: ${input.client ? `${input.client} vs ${input.competitors[0]}` : `use ${input.competitors.slice(0, 2).join(" and ")}`}.` : " CMP-04 asks how brands compare, without names."}
 - Each prompt a different angle; vary how they start.${previous.length ? `\n- Do not repeat these earlier wordings:\n${previous.slice(0, 25).map((t) => `  ${t}`).join("\n")}` : ""}
 Slots:
 ${slots}

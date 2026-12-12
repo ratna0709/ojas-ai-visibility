@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { OjasMark } from "@/components/ojas-logo";
 import { Button, Card, inputCls } from "@/components/ui";
 
 function LoginForm() {
@@ -27,10 +26,8 @@ function LoginForm() {
   return (
     <div className="grid min-h-[70vh] place-items-center">
       <Card className="w-full max-w-sm p-6">
-        <div className="mb-5 flex items-center gap-2.5">
-          <OjasMark className="h-10 w-10" />
-          <div className="font-semibold tracking-[0.18em]">OJAS</div>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/ojas-logo.png" alt="OJAS: Discover where you stand and where you need to be." className="mb-5 w-full rounded-lg" />
         <form onSubmit={submit} className="space-y-3">
           <label className="block text-sm font-medium text-slate-700">
             Team password

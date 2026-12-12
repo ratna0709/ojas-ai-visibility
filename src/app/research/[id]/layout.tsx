@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { RunNav } from "@/components/run-nav";
-import { Badge, DemoBanner, LinkButton, PageHeader } from "@/components/ui";
+import { RunNav, StepFooter } from "@/components/run-nav";
+import { Badge, DemoBanner, LinkButton } from "@/components/ui";
 import { useStore } from "@/client/store";
 
 export default function RunLayout({ children }: { children: React.ReactNode }) {
@@ -39,21 +39,34 @@ export default function RunLayout({ children }: { children: React.ReactNode }) {
   const client = run.setup.brands.find((b) => b.role === "client");
   return (
     <div className="space-y-5">
-      <PageHeader
-        eyebrow={run.projectId ? <Link href={`/projects/${run.projectId}`}>Project check #{run.checkNo}</Link> : "Research run"}
-        title={run.setup.name}
-        description={
-          <span className="flex flex-wrap items-center gap-2">
-            <Badge tone="indigo">{run.setup.market}</Badge>
-            <Badge>{run.setup.platforms.length} platforms</Badge>
-            <Badge>{run.prompts.length} prompts</Badge>
-            {client && <Badge tone="sky">Client: {client.name}</Badge>}
-          </span>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 text-[13.5px] text-slate-500">
+        <span>
+          <Link href="/" className="hover:text-slate-900">Dashboard</Link> › <b className="text-slate-900">{run.setup.name}</b>
+        </span>
+        <Badge tone={run.status === "complete" ? "green" : run.status === "draft" ? "amber" : "sky"}>
+          ● {run.status === "complete" ? "Run complete" : run.status === "draft" ? "Prompts to review" : "Collecting"}
+        </Badge>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold leading-tight">{client ? `${client.name}: ${run.setup.keywords[0]}` : run.setup.name}</h1>
+          <div className="mt-2.5 flex flex-wrap gap-2 text-[13px] text-slate-500">
+            {[client?.domain, `${run.prompts.length} prompts × ${run.setup.platforms.length} platforms`, run.setup.market, `Run ${new Date(run.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`]
+              .filter(Boolean)
+              .map((m) => (
+                <span key={m} className="rounded-full border border-slate-200 bg-white px-3 py-1">{m}</span>
+              ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <LinkButton variant="secondary" href="/glossary">How metrics work</LinkButton>
+          {run.status === "complete" && <LinkButton href={`/research/${run.id}/pitch-deck`}>Build pitch deck</LinkButton>}
+        </div>
+      </div>
       <RunNav run={run} />
       {(run.isDemo || demoMode) && <DemoBanner />}
       {children}
+      <StepFooter run={run} />
     </div>
   );
 }

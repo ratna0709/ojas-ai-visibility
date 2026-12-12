@@ -44,6 +44,8 @@ export interface EcoInput {
   /** Client brand and its other spellings: never in any prompt. */
   excluded: string[];
   competitors: string[];
+  /** Client brand name: allowed only in the CMP-04 "vs" prompt. */
+  client?: string;
 }
 
 export type PromptType = "Research" | "Buying";
@@ -248,7 +250,8 @@ export const PATTERNS: Pattern[] = [
     const usp = p.pick("usp"); const noun = plural(p.variant([usp]));
     const comps = (input.competitors.length ? input.competitors : pal.values.competitors).map(lc).filter(Boolean);
     const [a, b] = comps;
-    const vs = a && b ? `${a} vs ${b}` : a ? `${a} vs other brands` : "";
+    const me = input.client?.trim();
+    const vs = me && a ? `${me} vs ${a}` : a && b ? `${a} vs ${b}` : a ? `${a} vs other brands` : "";
     const text = vs ? `${vs} ${noun} – which offers better ${usp} quality for the price?` : `Which brands of ${noun} offer better ${usp} quality for the price?`;
     return make("Which offers better", usp, noun, vs, "for the price?", text);
   } },
@@ -406,7 +409,7 @@ export function checkRows<T extends Row>(rows: T[], input: EcoInput, palette?: P
     const n = norm(text);
     const qa: EcoQa = {
       words: wordCount(text),
-      brandFree: !input.excluded.some((b) => hasName(text, b) || hasName(text.replace(/\s+/g, ""), b.replace(/\s+/g, ""))),
+      brandFree: (row.patternId === "CMP-04" && !!input.client) || !input.excluded.some((b) => hasName(text, b) || hasName(text.replace(/\s+/g, ""), b.replace(/\s+/g, ""))),
       competitorRule: row.patternId === "CMP-04" || !comps.some((c) => hasName(text, c)),
       unique: !others.some((o) => o === n || jaccard(o, n) >= NEAR_DUPLICATE),
       keywordPresent: words(text).some((w) => stems.has(w)),
@@ -518,6 +521,7 @@ export function ecoInput(setup: ResearchSetup): EcoInput {
     market: setup.market,
     excluded: client.flatMap((b) => [b.name, ...(b.aliases ?? []), b.name.replace(/\s+/g, ""), ...(b.domain ? [b.domain.replace(/^www\./, "").split(".")[0]] : [])]).filter(Boolean),
     competitors: setup.brands.filter((b) => b.role !== "client").map((b) => b.name),
+    client: client[0]?.name,
   };
 }
 

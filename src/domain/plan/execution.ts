@@ -9,7 +9,7 @@ import { patterns, type PatternRow } from "@/domain/analytics/patterns";
 import type { Brand, Prompt, Response, SourceType } from "@/domain/types";
 
 /** Types where the work is on someone else's page. Own and competitor sites are handled as own-site work. */
-const STEPS: Record<SourceType, string[]> = {
+export const STEPS: Record<SourceType, string[]> = {
   "Editorial / Publisher": ["Find the writer or editor of each target page", "Send a short pitch with what makes the brand worth adding, plus a sample if useful", "Follow up once after a week", "When added, note the date so the next check can be compared"],
   "UGC / Forum": ["Read each target thread and the community rules", "Answer the question helpfully from a disclosed brand or staff account", "Do not post from fake accounts or ask for upvotes", "Note the date of each reply"],
   Video: ["List the creators behind the target videos", "Offer product for an honest review or a how-to collaboration", "Publish the brand's own video answering the same question", "Note publish dates"],

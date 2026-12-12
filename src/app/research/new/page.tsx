@@ -2,9 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { Button, Card, CardHeader, Field, PageHeader, inputCls } from "@/components/ui";
-import { DEMO_BRANDS, DEMO_KEYWORDS } from "@/domain/demo/demo-source";
+import { DEMO_KEYWORDS } from "@/domain/demo/demo-source";
 import { useStore } from "@/client/store";
 import { PlatformPicker, type PlatformCaps } from "@/components/platform-picker";
 import { OFFERED_PLATFORMS } from "@/domain/platforms";
@@ -69,14 +68,6 @@ export default function NewResearch() {
     platforms.length === 0 && "Choose at least one platform.",
   ].filter(Boolean) as string[];
 
-  function fillDemo() {
-    setName("Sarees: India-EN");
-    setKeyword(DEMO_KEYWORDS[0]);
-    const c = DEMO_BRANDS.find((b) => b.role === "client")!;
-    setClient({ name: c.name, domain: c.domain, aliases: c.aliases.join(", ") });
-    setComps(DEMO_BRANDS.filter((b) => b.role === "competitor").map((b) => ({ name: b.name, domain: b.domain })));
-  }
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setTouched(true);
@@ -110,14 +101,8 @@ export default function NewResearch() {
   return (
     <form onSubmit={submit} className="space-y-6">
       <PageHeader
-        eyebrow="Step 1 of 5"
-        title="Overview & Audit"
-        description="One keyword gives 25 non-branded prompts, 5 per intent, from the fixed template. A free AI drafts the keyword's modifiers once; rules build and check every prompt. The client brand never appears in a prompt; competitors appear only in one comparison prompt."
-        actions={
-          <Button type="button" variant="secondary" onClick={fillDemo}>
-            <Sparkles className="h-4 w-4" /> Fill demo values
-          </Button>
-        }
+        title="Start a new analysis"
+        description="Define the brand, competitors, market and keyword you want OJAS to investigate. OJAS writes 25 real customer questions from the keyword."
       />
 
       <div className="grid gap-6 lg:grid-cols-3">

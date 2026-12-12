@@ -9,6 +9,8 @@ import { useResponses, useStore } from "@/client/store";
 import { brandMetrics } from "@/domain/analytics/brand-metrics";
 import { citedPages } from "@/domain/analytics/cited-pages";
 import { CHANNEL_HINT, channelStats } from "@/domain/analytics/channels";
+import { runView } from "@/domain/analytics/run-view";
+import { BarRow } from "@/components/viz";
 import { untrackedBrands } from "@/domain/analytics/untracked-brands";
 import { reliable, type Rate } from "@/domain/analytics/stats";
 import { PLATFORM_INFO } from "@/domain/platforms";
@@ -53,28 +55,9 @@ export default function ResultsPage() {
     setTrackedNow((t) => [...t, name]);
   }
   const ans = answered(rs);
-  const insights = useMemo(() => {
-    const out: string[] = [];
-    if (!ans.length) return out;
-    const meRate = brands.find((b) => b.isClient);
-    const rivals = brands.filter((b) => !b.isClient).sort((a, b) => b.mentionRate - a.mentionRate);
-    const lead = rivals[0];
-    out.push(
-      meRate && meRate.mentions
-        ? `${client.name} is named in ${pct(meRate.mentionRate)} of answers (${meRate.mentions} of ${ans.length}).`
-        : `${client.name} is not named in any of the ${ans.length} AI answers yet.`,
-    );
-    if (lead && lead.mentions) out.push(`${lead.name} leads the competitors, named in ${pct(lead.mentionRate)} of answers.`);
-    const top = channels.filter((c) => c.citations).sort((a, b) => b.citations - a.citations);
-    if (top.length) out.push(`AI's sources come mostly from ${top.slice(0, 3).map((c) => `${c.channel.toLowerCase()} (${pct(c.share)})`).join(", ")}.`);
-    const social = channels.filter((c) => ["Instagram", "YouTube", "Reddit", "Pinterest", "Quora", "Facebook"].includes(c.channel) && c.citations);
-    if (social.length) out.push(`Social and video show up too: ${social.map((c) => `${c.channel} ${c.citations}`).join(", ")} citations.`);
-    if (domains[0]) out.push(`Most cited website: ${domains[0].domain} (${domains[0].count} citations).`);
-    const gap = pages.find((p) => p.gap);
-    if (gap) out.push(`First page to get onto: ${gap.title.length > 70 ? gap.domain : gap.title} (${gap.domain}), which features ${gap.competitors.join(", ")} but not ${client.name}.`);
-    if (untracked[0]) out.push(`${untracked[0].name} is named in ${untracked[0].answers} answers but isn't tracked: consider adding it as a competitor.`);
-    return out;
-  }, [ans.length, brands, channels, domains, pages, untracked, client.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  const view = useMemo(() => runView(all.filter((r) => inSlice(r, pm, { platform: platform || undefined })), run), [all, pm, platform, run]);
+  const promptsOf = new Map(view.groups.flatMap((g) => g.domains).map((d) => [d.domain, d.promptTexts]));
+  const leader = view.brands.find((x) => !x.isClient && x.rate > 0);
   const noAio = all.filter((r) => !r.aioPresent).length;
   const me = brands.find((b) => b.isClient)!;
 
@@ -88,7 +71,7 @@ export default function ResultsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Source analysis</h2>
+        <h2 className="text-lg font-semibold">Results</h2>
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Platform
           <select id="platform-filter" className={inputCls + " w-56"} value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "")}>
@@ -100,11 +83,31 @@ export default function ResultsPage() {
         </label>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="AI answers analysed" value={ans.length} hint={noAio ? `${noAio} prompts showed no AI Overview` : undefined} />
-        <Stat label="Citations" value={stats.totalCitations} hint={`${domains.length ? new Set(ans.flatMap((r) => r.citations.map((c) => c.domain))).size : 0} unique websites`} />
-        <Stat label={`${client.name} mention rate`} value={pct(me.mentionRate)} hint={`${me.mentions} of ${ans.length} answers name the client`} />
-        <Stat label={`${client.name} citation rate`} value={pct(me.citationRate)} hint={`${me.cites} answers cite ${client.domain}`} />
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          [`${view.brands.find((x) => x.isClient)?.rate ?? 0}%`, `of AI answers name ${client.name}`, true],
+          [leader ? `${leader.rate}%` : "—", leader ? `name ${leader.name}, the category leader` : "no competitor named"],
+          [stats.totalCitations, "source citations collected"],
+          [view.domains, "unique domains cited"],
+        ].map(([val, label, hl]) => (
+          <Card key={String(label)} className="px-5 py-4">
+            <div className={`text-3xl font-extrabold ${hl ? "text-indigo-700" : ""}`}>{val}</div>
+            <div className="text-[13px] text-slate-500">{label}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+        <Card className="p-5">
+          <h3 className="font-semibold">Share of AI answers that name each brand</h3>
+          <p className="mb-2.5 text-[13px] text-slate-500">Across {view.plat.length} platforms · {ans.length} answers</p>
+          {view.brands.map((x) => <BarRow key={x.name} label={x.name} value={x.rate} max={Math.max(10, ...view.brands.map((y) => y.rate))} accent={x.isClient} />)}
+        </Card>
+        <Card className="p-5">
+          <h3 className="font-semibold">{client.name} by platform</h3>
+          <p className="mb-2.5 text-[13px] text-slate-500">Share of that platform&apos;s answers naming the brand</p>
+          {view.plat.map((x) => <BarRow key={x.platform} label={x.platform} value={x.client} max={Math.max(10, ...view.plat.map((y) => y.client))} />)}
+        </Card>
       </div>
 
       {ans.length > 0 && stats.totalCitations === 0 && (
@@ -124,18 +127,6 @@ export default function ResultsPage() {
           })()}
         </p>
       )}
-
-      <Card>
-        <CardHeader title="Key insights" subtitle="What this check found, in plain words." />
-        <ul className="space-y-2.5 px-5 py-4 text-sm text-slate-800">
-          {insights.map((t, i) => (
-            <li key={i} className="flex gap-2.5">
-              <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-indigo-50 text-[11px] font-semibold text-indigo-700">{i + 1}</span>
-              <span>{t}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
 
       <Card>
         <CardHeader title="Citations by channel" subtitle="Where the AI's sources sit: Instagram, YouTube, Reddit, AI listicles, marketplaces and more." />
@@ -426,6 +417,7 @@ export default function ResultsPage() {
                 <th className="px-5 py-2 font-medium">Source type</th>
                 <th className="px-5 py-2 text-right font-medium">Citations</th>
                 <th className="px-5 py-2 font-medium">Share</th>
+                <th className="px-5 py-2 font-medium">Prompts that cited it</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -440,6 +432,7 @@ export default function ResultsPage() {
                       <div className="h-full rounded-full bg-indigo-500" style={{ width: `${(d.count / domains[0].count) * 100}%` }} />
                     </div>
                   </td>
+                  <td className="px-5 py-2.5"><PromptList items={promptsOf.get(d.domain) ?? []} /></td>
                 </tr>
               ))}
             </tbody>
@@ -447,6 +440,16 @@ export default function ResultsPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+function PromptList({ items }: { items: string[] }) {
+  if (!items.length) return <span className="text-slate-400">–</span>;
+  return (
+    <details className="text-xs text-slate-600">
+      <summary className="cursor-pointer font-semibold text-indigo-700">{items.length} prompt{items.length > 1 ? "s" : ""}</summary>
+      <ul className="mt-1.5 max-w-md list-disc space-y-1 pl-4">{items.map((t) => <li key={t}>{t}</li>)}</ul>
+    </details>
   );
 }
 

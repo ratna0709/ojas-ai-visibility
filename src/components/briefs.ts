@@ -46,6 +46,7 @@ export const STEP_BRIEFS: Record<string, string> = {
   results: "Who is named and cited in the answers, with 95% ranges.",
   insights: "What this check means: strengths, gaps and opportunities, from real answers.",
   opportunities: "Where AI gets its answers, and where the client is missing, in priority order.",
+  "citation-intelligence": "Deep analysis of cited pages, full AI answers, and content gaps against the client's website.",
   patterns: "What the cited pages have in common (lists, prices, FAQs, freshness): a brief for new content.",
   execution: "Tasks built from the gaps, each tied to a real cited page.",
   projection: "What the score could reach if the chosen tasks land. The conversion rate is an assumption you set.",

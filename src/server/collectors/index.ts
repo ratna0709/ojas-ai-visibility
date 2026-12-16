@@ -48,6 +48,27 @@ const live = config.mode === "live";
 
 const GL: Record<string, string> = { "India-EN": "in", "US-EN": "us", "UK-EN": "uk", "UAE-EN": "ae" };
 
+/**
+ * Neutral response-format instructions rotated across runs and repeats so live LLMs
+ * do not fall into a single repetitive answer structure after 3-4 runs/projects.
+ */
+const ANSWER_STYLES = [
+  "Answer in natural, flowing paragraphs without numbered lists or bullet points.",
+  "Structure the answer as concise bullet points grouped by use-case or buyer need.",
+  "Format the answer as a short comparison of options highlighting key pros and trade-offs.",
+  "Start with a direct 2-sentence takeaway, then give brief labeled notes on the main options or factors.",
+  "Answer in a conversational advisor tone, explaining what fits different budgets or preferences.",
+  "Use a compact comparison table or structured summary followed by a brief closing note.",
+];
+
+function styleFor(run: Run, prompt: Prompt, platform: Platform, rep: number): string {
+  const key = `${run.id}|${prompt.id}|${platform}|${rep}`;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  const style = ANSWER_STYLES[(h >>> 0) % ANSWER_STYLES.length];
+  return `Answer the user's question objectively without favoring or inventing brands. Use fresh, natural phrasing and vary your opening and explanation angle instead of generic boilerplate. ${style}`;
+}
+
 const demo: Collector = {
   concurrency: 8,
   perMinute: 600,
@@ -69,7 +90,12 @@ const gemini: Collector = {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt.text }] }], ...(grounded ? { tools: [{ google_search: {} }] } : {}) }),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: styleFor(run, prompt, platform, rep) }] },
+        contents: [{ parts: [{ text: prompt.text }] }],
+        generationConfig: { temperature: Number(process.env.GEMINI_TEMPERATURE ?? 0.9) },
+        ...(grounded ? { tools: [{ google_search: {} }] } : {}),
+      }),
     });
     if (!res.ok) await refused("gemini", "Gemini", res);
     const j = await res.json();
@@ -97,7 +123,11 @@ const gptOss: Collector = {
       headers: { "content-type": "application/json", authorization: `Bearer ${process.env.GROQ_API_KEY}` },
       body: JSON.stringify({
         model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b",
-        messages: [{ role: "user", content: prompt.text }],
+        messages: [
+          { role: "system", content: styleFor(run, prompt, platform, rep) },
+          { role: "user", content: prompt.text },
+        ],
+        temperature: Number(process.env.GROQ_TEMPERATURE ?? 0.9),
         max_completion_tokens: 1500,
         ...(searched ? { tools: [{ type: "browser_search" }], tool_choice: "required" } : {}),
       }),
@@ -121,8 +151,11 @@ function serp(engine: "google" | "google_ai_mode" | "bing_copilot"): Collector {
     async collect(run, prompt, platform, rep) {
       await spend("serpapi");
       // Bing Copilot takes only the query; the Google engines take country and language.
+      // no_cache=true avoids returning cached SERPs when re-running live tests.
       const q = new URLSearchParams(
-        engine === "bing_copilot" ? { engine, q: prompt.text, api_key: process.env.SERPAPI_API_KEY! } : { engine, q: prompt.text, gl: GL[run.setup.market] ?? "in", hl: "en", api_key: process.env.SERPAPI_API_KEY! },
+        engine === "bing_copilot"
+          ? { engine, q: prompt.text, no_cache: "true", api_key: process.env.SERPAPI_API_KEY! }
+          : { engine, q: prompt.text, gl: GL[run.setup.market] ?? "in", hl: "en", no_cache: "true", api_key: process.env.SERPAPI_API_KEY! },
       );
       const res = await fetch(`https://serpapi.com/search.json?${q}`);
       if (!res.ok) await refused("serpapi", "SerpApi", res);
@@ -131,7 +164,7 @@ function serp(engine: "google" | "google_ai_mode" | "bing_copilot"): Collector {
       // AI Overview sometimes needs a second request with its page token.
       // The follow-up costs another search: only when free quota is left, otherwise keep what we have.
       if (block?.page_token && (await reserve("serpapi")).ok) {
-        const q2 = new URLSearchParams({ engine: "google_ai_overview", page_token: block.page_token, api_key: process.env.SERPAPI_API_KEY! });
+        const q2 = new URLSearchParams({ engine: "google_ai_overview", page_token: block.page_token, no_cache: "true", api_key: process.env.SERPAPI_API_KEY! });
         const r2 = await fetch(`https://serpapi.com/search.json?${q2}`);
         if (r2.ok) {
           j = await r2.json();

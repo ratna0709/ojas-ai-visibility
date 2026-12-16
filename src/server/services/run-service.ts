@@ -54,11 +54,26 @@ async function buildPrompts(setup: ResearchSetup, version: TemplateVersion, seed
 }
 
 /** One keyword -> 25 prompts. AI (free) only drafts the palette; rules build and check the prompts. */
-async function buildEcosystem(setup: ResearchSetup, seed: number, palette?: Palette) {
+async function buildEcosystem(setup: ResearchSetup, seed: number, palette?: Palette, previous: string[] = []) {
   const input = ecoInput(setup);
   const drafted = palette ? { palette, note: "Prompts rebuilt from your palette." } : await (await import("@/server/llm/palette")).draftPalette(input);
-  const written = await (await import("@/server/llm/eco-writer")).writeEcosystem(input, drafted.palette, seed);
+  const written = await (await import("@/server/llm/eco-writer")).writeEcosystem(input, drafted.palette, seed, previous);
   return { prompts: written.rows, palette: drafted.palette, note: written.note, version: "eco" as const };
+}
+
+/** Collect prompt texts from the last 4 one-off/project runs for the same single keyword so patterns don't repeat. */
+async function recentEcoTexts(keyword: string): Promise<string[]> {
+  const kw = keyword.trim().toLowerCase();
+  const runs = await store.listRuns();
+  return [
+    ...new Set(
+      runs
+        .filter((r) => r.templateVersion === "eco" && r.setup.keywords[0]?.trim().toLowerCase() === kw)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 4)
+        .flatMap((r) => (r.prompts ?? []).map((p) => p.text)),
+    ),
+  ];
 }
 
 export async function createRun(setup: ResearchSetup, version?: TemplateVersion) {
@@ -67,7 +82,9 @@ export async function createRun(setup: ResearchSetup, version?: TemplateVersion)
   if (eco ? n !== 1 : n !== 5) throw new ValidationError(eco ? "Enter one keyword" : "Exactly 5 keywords are required");
   validateSetup(setup);
   const seed = newSeed();
-  const built = eco ? await buildEcosystem({ ...setup, keywords: [setup.keywords.find((k) => k.trim())!] }, seed) : { palette: undefined, ...(await buildPrompts(setup, version ?? "v2", seed)) };
+  const singleKw = setup.keywords.find((k) => k?.trim())!;
+  const previous = eco ? await recentEcoTexts(singleKw) : [];
+  const built = eco ? await buildEcosystem({ ...setup, keywords: [singleKw] }, seed, undefined, previous) : { palette: undefined, ...(await buildPrompts(setup, version ?? "v2", seed)) };
   return store.insertRun({
     id: newRunId(),
     createdAt: new Date().toISOString(),
@@ -93,7 +110,8 @@ export async function updateRun(id: string, body: { prompts?: Prompt[]; status?:
           const seed = newSeed();
           if (ecoRun) {
             const pal = body.regenerate!.palette ? cleanPalette(body.regenerate!.palette, ecoInput(current.setup), "edited") : current.palette;
-            return { seed, ...(await buildEcosystem(current.setup, seed, pal)) };
+            const prev = [...new Set([...(current.prompts ?? []).map((p) => p.text), ...(await recentEcoTexts(current.setup.keywords[0] ?? ""))])];
+            return { seed, ...(await buildEcosystem(current.setup, seed, pal, prev)) };
           }
           return { seed, palette: undefined, ...(await buildPrompts(current.setup, body.regenerate!.version ?? current.templateVersion ?? "v2", seed)) };
         })()
@@ -143,6 +161,10 @@ export async function finishIfDone(id: string) {
       r.completedAt = new Date().toISOString();
     }
   });
+  if (!run.isDemo) {
+    const { triggerCitationIntelligence } = await import("@/server/services/ci-runner");
+    await triggerCitationIntelligence(id).catch((e) => console.error("[ci-trigger]", e));
+  }
 }
 onRunDrained("finish-run", finishIfDone);
 

@@ -158,8 +158,17 @@ export async function startCheck(projectId: string, trigger: "manual" | "schedul
   const keywords = p.keyword ? [p.keyword] : [...new Set(p.topics.flatMap((t) => t.keywords.map((k) => k.trim()).filter(Boolean)))];
   const setup: ResearchSetup = { name: p.name, keywords, attributes: p.attributes, market: p.market, platforms, brands: p.brands };
   const eco = p.keyword && p.palette;
-  // Fresh wording each check: same 25 slots, different palette values, least like the last check.
-  const previousTexts = eco ? ((await store.listRuns({ projectId })).sort((a, b) => (b.checkNo ?? 0) - (a.checkNo ?? 0))[0]?.prompts ?? []).map((q) => q.text) : [];
+  // Fresh wording each check: same 25 slots, different palette values, avoiding the last 4 checks' wordings.
+  const previousTexts = eco
+    ? [
+        ...new Set(
+          (await store.listRuns({ projectId }))
+            .sort((a, b) => (b.checkNo ?? 0) - (a.checkNo ?? 0))
+            .slice(0, 4)
+            .flatMap((r) => (r.prompts ?? []).map((q) => q.text)),
+        ),
+      ]
+    : [];
   const fresh = eco ? await (await import("@/server/llm/eco-writer")).writeEcosystem(ecoFor(p), p.palette!, seed, previousTexts) : null;
   const drafts = fresh ? fresh.rows.map((r) => ({ ...r, slotId: r.patternId })) : fillSlots(slotsFor(p.topics), { seed, market: p.market, attributes: p.attributes, previous: p.lastPatterns });
   const generated = !eco && p.wording === "ai" && drafts.length ? await aiWording(setup, drafts) : { prompts: drafts, note: fresh ? `Fresh wording: same 25 slots as the last check. ${fresh.note}` : undefined };

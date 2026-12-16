@@ -3,7 +3,8 @@
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card, CardHeader, Stat, cx, inputCls, pct } from "@/components/ui";
+import { Award, Download, Globe, Link2, TrendingUp } from "lucide-react";
+import { Card, CardHeader, LinkButton, PageHeader, cx, inputCls, pct } from "@/components/ui";
 import { answered, brandRates, heatmap, inSlice, sourceStats, topDomains } from "@/domain/analytics/analytics";
 import { useResponses, useStore } from "@/client/store";
 import { brandMetrics } from "@/domain/analytics/brand-metrics";
@@ -70,31 +71,51 @@ export default function ResultsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Results</h2>
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          Platform
-          <select id="platform-filter" className={inputCls + " w-56"} value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "")}>
-            <option value="">All platforms</option>
-            {run.setup.platforms.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <PageHeader
+        title="Analysis Results"
+        description={`Here's how ${client.name} performs across the AI universe.`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              id="platform-filter"
+              aria-label="Filter by platform"
+              className={inputCls + " h-9 w-48 rounded-full"}
+              value={platform}
+              onChange={(e) => setPlatform(e.target.value as Platform | "")}
+            >
+              <option value="">All platforms</option>
+              {run.setup.platforms.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+            <LinkButton variant="secondary" href={`/research/${id}/pitch-deck`}>
+              <Download className="h-4 w-4" /> Download Report
+            </LinkButton>
+          </div>
+        }
+      />
 
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          [`${view.brands.find((x) => x.isClient)?.rate ?? 0}%`, `of AI answers name ${client.name}`, true],
-          [leader ? `${leader.rate}%` : "—", leader ? `name ${leader.name}, the category leader` : "no competitor named"],
-          [stats.totalCitations, "source citations collected"],
-          [view.domains, "unique domains cited"],
-        ].map(([val, label, hl]) => (
-          <Card key={String(label)} className="px-5 py-4">
-            <div className={`text-3xl font-extrabold ${hl ? "text-indigo-700" : ""}`}>{val}</div>
-            <div className="text-[13px] text-slate-500">{label}</div>
-          </Card>
-        ))}
+          { val: `${view.brands.find((x) => x.isClient)?.rate ?? 0}%`, label: "Visibility Score", sub: `of AI answers name ${client.name}`, icon: TrendingUp, tone: "bg-emerald-50 text-emerald-700", hl: true },
+          { val: leader ? `${leader.rate}%` : "—", label: "Category Leader", sub: leader ? `${leader.name} in AI answers` : "no competitor named", icon: Award, tone: "bg-[#e2f2f7] text-[#2b7a91]", hl: false },
+          { val: stats.totalCitations, label: "Cited Sources", sub: "source citations collected", icon: Link2, tone: "bg-sky-50 text-sky-700", hl: false },
+          { val: view.domains, label: "Unique Domains", sub: "distinct websites cited", icon: Globe, tone: "bg-amber-50 text-amber-700", hl: false },
+        ].map((k) => {
+          const Icon = k.icon;
+          return (
+            <Card key={k.label} className="flex items-start gap-3.5 px-5 py-4">
+              <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${k.tone}`}>
+                <Icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500">{k.label}</p>
+                <div className={`tabular mt-0.5 text-2xl font-bold ${k.hl ? "text-[#2b7a91]" : "text-slate-900"}`}>{k.val}</div>
+                <p className="truncate text-[11px] text-slate-500">{k.sub}</p>
+              </div>
+            </Card>
+          );
+        })}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">

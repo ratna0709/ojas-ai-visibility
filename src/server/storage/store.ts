@@ -11,6 +11,9 @@
 import type { Response, Run } from "@/domain/types";
 import type { Project } from "@/domain/projects/types";
 import type { Review } from "@/domain/review/types";
+import type { CrawlJob, CrawlUrlRecord, ExtractedPage, JobLog } from "@/domain/crawler/types";
+import type { AnswerAnalysisRecord, CitationIntelligenceReport, CitationPageRecord } from "@/domain/citation-intelligence/types";
+import type { PromptResearchItem, PromptResearchSession, PromptResearchSourceStatus } from "@/domain/prompt-research/types";
 
 export interface Insights {
   findings: string[];
@@ -75,4 +78,39 @@ export interface Store {
    */
   claimLease(name: string, owner: string, ttlMs: number): Promise<boolean>;
   releaseLease(name: string, owner: string): Promise<void>;
+
+  // --- Shared Crawler ---
+  saveCrawlJob(job: CrawlJob): Promise<CrawlJob>;
+  getCrawlJob(id: string): Promise<CrawlJob | undefined>;
+  listCrawlJobs(filter?: { projectId?: string; runId?: string; status?: CrawlJob["status"] }): Promise<CrawlJob[]>;
+  putCrawlUrls(urls: CrawlUrlRecord[]): Promise<void>;
+  listCrawlUrls(jobId: string, status?: CrawlUrlRecord["status"]): Promise<CrawlUrlRecord[]>;
+
+  /** Scoped extracted page cache: strictly keyed by (scopeKey, urlHash) for tenant/project isolation. */
+  putExtractedPage(page: ExtractedPage): Promise<void>;
+  getExtractedPage(scopeKey: string, urlHash: string): Promise<ExtractedPage | undefined>;
+  listExtractedPages(scopeKey: string, domain?: string): Promise<ExtractedPage[]>;
+
+  // --- Citation Intelligence ---
+  putCitationPages(runId: string, pages: CitationPageRecord[]): Promise<void>;
+  listCitationPages(runId: string): Promise<CitationPageRecord[]>;
+  putAnswerAnalyses(runId: string, analyses: AnswerAnalysisRecord[]): Promise<void>;
+  listAnswerAnalyses(runId: string): Promise<AnswerAnalysisRecord[]>;
+  saveCitationIntelligence(report: CitationIntelligenceReport): Promise<CitationIntelligenceReport>;
+  getCitationIntelligence(runId: string): Promise<CitationIntelligenceReport | undefined>;
+  listActiveCitationIntelligence(): Promise<CitationIntelligenceReport[]>;
+
+  // --- Prompt Research ---
+  savePromptResearchSession(session: PromptResearchSession): Promise<PromptResearchSession>;
+  getPromptResearchSession(id: string): Promise<PromptResearchSession | undefined>;
+  listPromptResearchSessions(projectId?: string): Promise<PromptResearchSession[]>;
+  putPromptResearchSource(source: PromptResearchSourceStatus): Promise<void>;
+  listPromptResearchSources(sessionId: string): Promise<PromptResearchSourceStatus[]>;
+  putPromptResearchItems(sessionId: string, items: PromptResearchItem[]): Promise<void>;
+  replacePromptResearchItemsByKind(sessionId: string, kind: PromptResearchItem["kind"], items: PromptResearchItem[]): Promise<void>;
+  listPromptResearchItems(sessionId: string, kind?: PromptResearchItem["kind"]): Promise<PromptResearchItem[]>;
+
+  // --- Job Logs ---
+  appendJobLog(log: JobLog): Promise<void>;
+  listJobLogs(jobType: JobLog["jobType"], refId: string): Promise<JobLog[]>;
 }

@@ -34,7 +34,7 @@ export const PLATFORM_INFO: Record<Platform, PlatformInfo> = {
   "Google AI Mode": { how: "live", provider: "serpapi", cost: 1, retired: true, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · AI Mode", web: true, note: "Google's AI Mode tab, with cited sources." },
   "Bing Copilot": { how: "live", provider: "serpapi", cost: 1, retired: true, keyEnv: "SERPAPI_API_KEY", via: "SerpApi · Bing Copilot", web: true, note: "Microsoft Copilot answers, with cited sources." },
   "OpenAI gpt-oss": { how: "live", provider: "groq", cost: 1, keyEnv: "GROQ_API_KEY", via: "Groq · gpt-oss", web: false, note: "OpenAI's free open model, run on Groq. Not the ChatGPT app: no web search, no cited sources." },
-  ChatGPT: { how: "manual", web: true, openUrl: "https://chatgpt.com/?q=", note: "Paste answers from chatgpt.com." },
+  ChatGPT: { how: "manual", web: true, openUrl: "https://chatgpt.com/?temporary-chat=true&q=", note: "Opens a fresh Temporary Chat on chatgpt.com (no history/memory). Paste answers back." },
   Perplexity: { how: "manual", web: true, openUrl: "https://www.perplexity.ai/search?q=", note: "Paste answers from perplexity.ai." },
   Claude: { how: "manual", web: true, openUrl: "https://claude.ai/", note: "Paste answers from claude.ai.", retired: true },
   Grok: { how: "manual", web: true, openUrl: "https://grok.com/", note: "Paste answers from grok.com or X.", retired: true },

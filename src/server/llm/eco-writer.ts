@@ -20,7 +20,7 @@ Rules:
 - 6 to 20 words. Include "${input.keyword}" or a natural form of it.
 - Informational, Comparative and Instructional prompts are questions ending with "?". Commercial and Transactional prompts may be short search-style phrases.
 - No brand names${input.excluded.length ? `; never mention ${input.excluded.join(", ")}` : ""}.${input.competitors.length ? ` Only CMP-04 names brands: ${input.client ? `${input.client} vs ${input.competitors[0]}` : `use ${input.competitors.slice(0, 2).join(" and ")}`}.` : " CMP-04 asks how brands compare, without names."}
-- Each prompt a different angle; vary how they start.${previous.length ? `\n- Do not repeat these earlier wordings:\n${previous.slice(0, 25).map((t) => `  ${t}`).join("\n")}` : ""}
+- Each prompt a different angle; vary how they start and vary the phrasing pattern.${previous.length ? `\n- Do not repeat these earlier wordings or their sentence structures:\n${previous.slice(0, 100).map((t) => `  ${t}`).join("\n")}` : ""}
 Slots:
 ${slots}
 Return JSON only: {"prompts":[{"id":"INF-01","text":"..."}, ...]}`;
@@ -42,7 +42,7 @@ async function viaGemini(prompt: string) {
     signal: AbortSignal.timeout(45_000),
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.7 } }),
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.9 } }),
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}`);
   const j = await res.json();
@@ -54,7 +54,7 @@ async function viaGroq(prompt: string) {
     signal: AbortSignal.timeout(45_000),
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-    body: JSON.stringify({ model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b", messages: [{ role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.7 }),
+    body: JSON.stringify({ model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b", messages: [{ role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.9 }),
   });
   if (!res.ok) throw new Error(`Groq ${res.status}`);
   const j = await res.json();

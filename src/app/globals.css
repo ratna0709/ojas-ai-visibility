@@ -7,8 +7,10 @@
 
 html,
 body {
-  background: #f6f7fb;
-  color: #0f172a;
+  background: linear-gradient(135deg, #f5fafc 0%, #edf6f9 50%, #e4f1f6 100%);
+  background-attachment: fixed;
+  color: #162433;
+  min-height: 100%;
 }
 
 body {

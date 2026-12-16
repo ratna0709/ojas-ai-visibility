@@ -12,6 +12,9 @@ import path from "path";
 import type { Project } from "@/domain/projects/types";
 import type { Review } from "@/domain/review/types";
 import type { Response, Run } from "@/domain/types";
+import type { CrawlJob, CrawlUrlRecord, ExtractedPage, JobLog } from "@/domain/crawler/types";
+import type { AnswerAnalysisRecord, CitationIntelligenceReport, CitationPageRecord } from "@/domain/citation-intelligence/types";
+import type { PromptResearchItem, PromptResearchSession, PromptResearchSourceStatus } from "@/domain/prompt-research/types";
 import { config } from "@/server/config";
 import { NotFound, type Insights, type Store } from "./store";
 
@@ -26,8 +29,28 @@ interface RunRecord {
 
 const RUNS = path.join(config.dataDir, "runs");
 const PROJECTS = path.join(config.dataDir, "projects");
+const CRAWLS = path.join(config.dataDir, "crawls");
+const PAGES = path.join(config.dataDir, "pages");
+const CITATION_INTEL = path.join(config.dataDir, "citation-intel");
+const PROMPT_RESEARCH = path.join(config.dataDir, "prompt-research");
+const LOGS = path.join(config.dataDir, "logs");
 const USAGE = path.join(config.dataDir, "usage.json");
 const FLUSH_MS = 400;
+
+async function readJson<T>(file: string): Promise<T | undefined> {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8")) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeJson(dir: string, name: string, data: unknown) {
+  await fs.mkdir(dir, { recursive: true });
+  await writeAtomic(path.join(dir, name), data);
+}
+
+const safeKey = (s: string) => s.replace(/[^a-z0-9_-]/gi, "_");
 
 // One shared load, so concurrent first calls cannot each read the file and lose a count.
 let usageWrite: Promise<void> = Promise.resolve();
@@ -257,5 +280,176 @@ export const fileStore: Store = {
   },
   async releaseLease(name, owner) {
     if (leases.get(name)?.owner === owner) leases.delete(name);
+  },
+
+  async saveCrawlJob(job) {
+    if (!safe(job.id)) throw new Error("bad id");
+    await writeJson(CRAWLS, `${job.id}.job.json`, job);
+    return job;
+  },
+  async getCrawlJob(id) {
+    if (!safe(id)) return undefined;
+    return readJson<CrawlJob>(path.join(CRAWLS, `${id}.job.json`));
+  },
+  async listCrawlJobs(filter) {
+    const out: CrawlJob[] = [];
+    await fs.mkdir(CRAWLS, { recursive: true });
+    for (const f of await fs.readdir(CRAWLS)) {
+      if (!f.endsWith(".job.json")) continue;
+      const j = await readJson<CrawlJob>(path.join(CRAWLS, f));
+      if (!j) continue;
+      if (filter?.projectId && j.projectId !== filter.projectId) continue;
+      if (filter?.runId && j.runId !== filter.runId) continue;
+      if (filter?.status && j.status !== filter.status) continue;
+      out.push(j);
+    }
+    return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async putCrawlUrls(urls) {
+    if (!urls.length) return;
+    const byJob = new Map<string, CrawlUrlRecord[]>();
+    for (const u of urls) {
+      const list = byJob.get(u.jobId) ?? [];
+      list.push(u);
+      byJob.set(u.jobId, list);
+    }
+    for (const [jobId, list] of byJob) {
+      if (!safe(jobId)) continue;
+      const file = path.join(CRAWLS, `${jobId}.urls.json`);
+      const map = (await readJson<Record<string, CrawlUrlRecord>>(file)) ?? {};
+      for (const u of list) map[u.urlHash] = u;
+      await writeJson(CRAWLS, `${jobId}.urls.json`, map);
+    }
+  },
+  async listCrawlUrls(jobId, status) {
+    if (!safe(jobId)) return [];
+    const map = (await readJson<Record<string, CrawlUrlRecord>>(path.join(CRAWLS, `${jobId}.urls.json`))) ?? {};
+    const all = Object.values(map);
+    return status ? all.filter((u) => u.status === status) : all;
+  },
+
+  async putExtractedPage(page) {
+    const dir = path.join(PAGES, safeKey(page.scopeKey));
+    await writeJson(dir, `${safeKey(page.urlHash)}.json`, page);
+  },
+  async getExtractedPage(scopeKey, urlHash) {
+    return readJson<ExtractedPage>(path.join(PAGES, safeKey(scopeKey), `${safeKey(urlHash)}.json`));
+  },
+  async listExtractedPages(scopeKey, domain) {
+    const dir = path.join(PAGES, safeKey(scopeKey));
+    const out: ExtractedPage[] = [];
+    await readDir<ExtractedPage>(dir, (p) => {
+      if (!domain || p.domain === domain) out.push(p);
+    });
+    return out;
+  },
+
+  async putCitationPages(runId, pages) {
+    if (!safe(runId) || !pages.length) return;
+    const file = path.join(CITATION_INTEL, `${runId}.pages.json`);
+    const map = (await readJson<Record<string, CitationPageRecord>>(file)) ?? {};
+    for (const p of pages) map[`${p.responseId}|${p.urlHash}`] = p;
+    await writeJson(CITATION_INTEL, `${runId}.pages.json`, map);
+  },
+  async listCitationPages(runId) {
+    if (!safe(runId)) return [];
+    const map = (await readJson<Record<string, CitationPageRecord>>(path.join(CITATION_INTEL, `${runId}.pages.json`))) ?? {};
+    return Object.values(map);
+  },
+  async putAnswerAnalyses(runId, analyses) {
+    if (!safe(runId) || !analyses.length) return;
+    const file = path.join(CITATION_INTEL, `${runId}.answers.json`);
+    const map = (await readJson<Record<string, AnswerAnalysisRecord>>(file)) ?? {};
+    for (const a of analyses) map[a.responseId] = a;
+    await writeJson(CITATION_INTEL, `${runId}.answers.json`, map);
+  },
+  async listAnswerAnalyses(runId) {
+    if (!safe(runId)) return [];
+    const map = (await readJson<Record<string, AnswerAnalysisRecord>>(path.join(CITATION_INTEL, `${runId}.answers.json`))) ?? {};
+    return Object.values(map);
+  },
+  async saveCitationIntelligence(report) {
+    if (!safe(report.runId)) throw new Error("bad id");
+    await writeJson(CITATION_INTEL, `${report.runId}.report.json`, report);
+    return report;
+  },
+  async getCitationIntelligence(runId) {
+    if (!safe(runId)) return undefined;
+    return readJson<CitationIntelligenceReport>(path.join(CITATION_INTEL, `${runId}.report.json`));
+  },
+  async listActiveCitationIntelligence() {
+    const out: CitationIntelligenceReport[] = [];
+    await fs.mkdir(CITATION_INTEL, { recursive: true });
+    for (const f of await fs.readdir(CITATION_INTEL)) {
+      if (!f.endsWith(".report.json")) continue;
+      const r = await readJson<CitationIntelligenceReport>(path.join(CITATION_INTEL, f));
+      if (r && r.status !== "complete" && r.status !== "failed") out.push(r);
+    }
+    return out.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  },
+
+  async savePromptResearchSession(session) {
+    if (!safe(session.id)) throw new Error("bad id");
+    await writeJson(PROMPT_RESEARCH, `${session.id}.session.json`, session);
+    return session;
+  },
+  async getPromptResearchSession(id) {
+    if (!safe(id)) return undefined;
+    return readJson<PromptResearchSession>(path.join(PROMPT_RESEARCH, `${id}.session.json`));
+  },
+  async listPromptResearchSessions(projectId) {
+    const out: PromptResearchSession[] = [];
+    await fs.mkdir(PROMPT_RESEARCH, { recursive: true });
+    for (const f of await fs.readdir(PROMPT_RESEARCH)) {
+      if (!f.endsWith(".session.json")) continue;
+      const s = await readJson<PromptResearchSession>(path.join(PROMPT_RESEARCH, f));
+      if (s && (!projectId || s.projectId === projectId)) out.push(s);
+    }
+    return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async putPromptResearchSource(source) {
+    if (!safe(source.sessionId)) return;
+    const file = path.join(PROMPT_RESEARCH, `${source.sessionId}.sources.json`);
+    const map = (await readJson<Record<string, PromptResearchSourceStatus>>(file)) ?? {};
+    map[source.sourceKey] = source;
+    await writeJson(PROMPT_RESEARCH, `${source.sessionId}.sources.json`, map);
+  },
+  async listPromptResearchSources(sessionId) {
+    if (!safe(sessionId)) return [];
+    const map = (await readJson<Record<string, PromptResearchSourceStatus>>(path.join(PROMPT_RESEARCH, `${sessionId}.sources.json`))) ?? {};
+    return Object.values(map);
+  },
+  async putPromptResearchItems(sessionId, items) {
+    if (!safe(sessionId) || !items.length) return;
+    const file = path.join(PROMPT_RESEARCH, `${sessionId}.items.json`);
+    const map = (await readJson<Record<string, PromptResearchItem>>(file)) ?? {};
+    for (const item of items) map[item.id] = item;
+    await writeJson(PROMPT_RESEARCH, `${sessionId}.items.json`, map);
+  },
+  async replacePromptResearchItemsByKind(sessionId, kind, items) {
+    if (!safe(sessionId)) return;
+    const file = path.join(PROMPT_RESEARCH, `${sessionId}.items.json`);
+    const map = (await readJson<Record<string, PromptResearchItem>>(file)) ?? {};
+    for (const [id, item] of Object.entries(map)) {
+      if (item.kind === kind) delete map[id];
+    }
+    for (const item of items) map[item.id] = item;
+    await writeJson(PROMPT_RESEARCH, `${sessionId}.items.json`, map);
+  },
+  async listPromptResearchItems(sessionId, kind) {
+    if (!safe(sessionId)) return [];
+    const map = (await readJson<Record<string, PromptResearchItem>>(path.join(PROMPT_RESEARCH, `${sessionId}.items.json`))) ?? {};
+    const all = Object.values(map);
+    return kind ? all.filter((i) => i.kind === kind) : all;
+  },
+
+  async appendJobLog(log) {
+    const file = path.join(LOGS, `${safeKey(log.jobType)}-${safeKey(log.refId)}.json`);
+    const list = (await readJson<JobLog[]>(file)) ?? [];
+    list.unshift(log);
+    await writeJson(LOGS, `${safeKey(log.jobType)}-${safeKey(log.refId)}.json`, list.slice(0, 200));
+  },
+  async listJobLogs(jobType, refId) {
+    return (await readJson<JobLog[]>(path.join(LOGS, `${safeKey(jobType)}-${safeKey(refId)}.json`))) ?? [];
   },
 };

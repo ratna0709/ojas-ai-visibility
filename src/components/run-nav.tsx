@@ -12,6 +12,7 @@ export const STEPS = [
   { slug: "run", label: "Run" },
   { slug: "results", label: "Results" },
   { slug: "opportunities", label: "Opportunities" },
+  { slug: "citation-intelligence", label: "Citation intelligence" },
   { slug: "action-plan", label: "Action plan" },
   { slug: "pitch-deck", label: "Pitch deck" },
 ];
@@ -24,14 +25,25 @@ export function RunNav({ run }: { run: Run }) {
   const current = STEPS.find((s) => path.endsWith("/" + s.slug));
   const doneUpTo = run.status === "complete" ? 3 : run.status === "draft" ? 0 : 1;
   const chip = (state: "on" | "done" | "todo", n: number | null) => (
-    <i className={cx("grid h-[22px] w-[22px] place-items-center rounded-full text-xs not-italic", state === "on" ? "bg-indigo-600 text-white" : state === "done" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500")}>
+    <i
+      className={cx(
+        "grid h-[22px] w-[22px] place-items-center rounded-full text-xs not-italic",
+        state === "on"
+          ? "bg-[#2b7a91] text-white"
+          : state === "done"
+            ? "bg-emerald-100 text-emerald-700"
+            : "bg-slate-100 text-slate-500",
+      )}
+    >
       {state === "done" ? <Check className="h-3 w-3" /> : n}
     </i>
   );
   return (
     <div className="space-y-2">
-      <nav className="-mb-px flex gap-1 overflow-x-auto border-b border-slate-200">
-        <span className="flex min-h-11 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-semibold text-slate-400">{chip("done", null)}Setup</span>
+      <nav className="-mb-px flex gap-1 overflow-x-auto border-b border-slate-200/80">
+        <span className="flex min-h-11 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-semibold text-slate-400">
+          {chip("done", null)}Setup
+        </span>
         {STEPS.map((s, i) => {
           const href = `/research/${run.id}/${s.slug}`;
           const active = path === href;
@@ -39,13 +51,13 @@ export function RunNav({ run }: { run: Run }) {
           const state = active ? "on" : i < doneUpTo ? "done" : "todo";
           return (
             <span key={s.slug} className="contents">
-              {i === 3 && <span className="my-2.5 w-px bg-slate-200" />}
+              {i === 3 && <span className="my-2.5 w-px bg-slate-200/80" />}
               <Link
                 href={ok ? href : "#"}
                 aria-disabled={!ok}
                 className={cx(
-                  "flex min-h-11 items-center gap-2 whitespace-nowrap border-b-[3px] px-3.5 text-sm font-semibold",
-                  active ? "border-indigo-600 text-slate-900" : "border-transparent",
+                  "flex min-h-11 items-center gap-2 whitespace-nowrap border-b-[3px] px-3.5 text-sm font-semibold transition-colors",
+                  active ? "border-[#2b7a91] text-slate-900" : "border-transparent",
                   !active && (ok ? "text-slate-500 hover:text-slate-900" : "pointer-events-none text-slate-300"),
                 )}
               >
@@ -70,9 +82,12 @@ export function StepFooter({ run }: { run: Run }) {
   const next = STEPS[i + 1];
   const nextOk = next && stepReached(run, next.slug);
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-5">
+    <div className="flex items-center justify-between gap-3 border-t border-slate-200/80 pt-5">
       {prev ? (
-        <Link href={`/research/${run.id}/${prev.slug}`} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
+        <Link
+          href={`/research/${run.id}/${prev.slug}`}
+          className="rounded-full border border-slate-200 bg-white/80 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white"
+        >
           ← {prev.label}
         </Link>
       ) : (
@@ -80,14 +95,20 @@ export function StepFooter({ run }: { run: Run }) {
       )}
       {next ? (
         nextOk ? (
-          <Link href={`/research/${run.id}/${next.slug}`} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+          <Link
+            href={`/research/${run.id}/${next.slug}`}
+            className="rounded-full bg-gradient-to-r from-[#2b7a91] to-[#348ba3] px-5 py-2 text-sm font-medium text-white shadow-sm hover:from-[#23677c] hover:to-[#2b7a91]"
+          >
             {next.label} →
           </Link>
         ) : (
           <span className="text-xs text-slate-500">{next.label} unlocks when this step is done</span>
         )
       ) : (
-        <Link href="/" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+        <Link
+          href="/"
+          className="rounded-full bg-gradient-to-r from-[#2b7a91] to-[#348ba3] px-5 py-2 text-sm font-medium text-white shadow-sm hover:from-[#23677c] hover:to-[#2b7a91]"
+        >
           Back to dashboard
         </Link>
       )}
